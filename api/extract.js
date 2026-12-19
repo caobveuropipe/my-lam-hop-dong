@@ -3,6 +3,7 @@
 
 const DEFAULT_MODEL = 'gemini-flash-latest';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const FALLBACK_STATUSES = new Set([404, 429, 503]);
 const ALLOWED_MIME = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp']);
 const MAX_TEXT = 150000; // ký tự cho mỗi nguồn văn bản
 
@@ -56,10 +57,11 @@ async function fetchGoogleDoc(link) {
 }
 
 function pickFlashModel(models, exclude) {
+  const skip = exclude instanceof Set ? exclude : new Set(exclude ? [exclude] : []);
   const names = (models || [])
     .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
     .map(m => String(m.name || '').replace(/^models\//, ''))
-    .filter(n => n && n !== exclude);
+    .filter(n => n && !skip.has(n));
   for (const preferred of ['gemini-flash-latest', 'gemini-flash-lite-latest']) {
     if (names.includes(preferred)) return preferred;
   }
@@ -139,13 +141,21 @@ async function handler(req, res) {
     if (!n) throw new Error('Chưa có tài liệu nào để đọc.');
 
     const model = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
+    const tried = new Set([model]);
     let { r, j } = await callGemini(model, key, parts);
-    if (r.status === 404) {
+    if (FALLBACK_STATUSES.has(r.status) && !tried.has('gemini-flash-lite-latest')) {
+      tried.add('gemini-flash-lite-latest');
+      ({ r, j } = await callGemini('gemini-flash-lite-latest', key, parts));
+    }
+    if (FALLBACK_STATUSES.has(r.status)) {
       const listResp = await fetch(GEMINI_BASE, { headers: { 'x-goog-api-key': key } });
       if (listResp.ok) {
         const list = await listResp.json();
-        const fallback = pickFlashModel(list.models, model);
-        if (fallback) ({ r, j } = await callGemini(fallback, key, parts));
+        const next = pickFlashModel(list.models, tried);
+        if (next) {
+          tried.add(next);
+          ({ r, j } = await callGemini(next, key, parts));
+        }
       }
     }
     if (!r.ok) throw new Error('Gemini báo lỗi: ' + (j.error && j.error.message || r.status));

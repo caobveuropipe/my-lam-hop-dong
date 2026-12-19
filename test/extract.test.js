@@ -38,6 +38,13 @@ global.fetch = async (url, opts) => {
         text: async () => JSON.stringify({ error: { message: 'Model not found' } }),
       };
     }
+    if (u.includes('/models/busy-model:generateContent')) {
+      return {
+        ok: false,
+        status: 503,
+        text: async () => JSON.stringify({ error: { message: 'This model is currently experiencing high demand.' } }),
+      };
+    }
     lastGeminiBody = JSON.parse(opts.body);
     return {
       ok: true,
@@ -145,13 +152,22 @@ global.fetch = async (url, opts) => {
   // 9) Mặc định dùng gemini-flash-latest và bỏ qua phần thought
   assert.ok(lastGeminiUrl.includes('/models/gemini-flash-latest:generateContent'), 'phải mặc định gọi gemini-flash-latest');
 
-  // 10) Tự động fallback sang gemini-flash-latest khi model cấu hình bị 404
+  // 10) Tự động fallback sang gemini-flash-lite-latest khi model cấu hình bị 404
   process.env.GEMINI_MODEL = 'retired-model';
   res = mockRes();
   await handler({ method: 'POST', headers: {}, body: { texts: [{ name: 'x', text: 'y' }] } }, res);
   delete process.env.GEMINI_MODEL;
   assert.strictEqual(res.code, 200, JSON.stringify(res.body));
-  assert.ok(lastGeminiUrl.includes('/models/gemini-flash-latest:generateContent'), 'phải fallback sang gemini-flash-latest');
+  assert.ok(lastGeminiUrl.includes('/models/gemini-flash-lite-latest:generateContent'), 'phải fallback sang gemini-flash-lite-latest');
+  assert.strictEqual(res.body.data.phi_so, '90000000');
+
+  // 10b) Tự động fallback sang gemini-flash-lite-latest khi model bị 503 (high demand)
+  process.env.GEMINI_MODEL = 'busy-model';
+  res = mockRes();
+  await handler({ method: 'POST', headers: {}, body: { texts: [{ name: 'x', text: 'y' }] } }, res);
+  delete process.env.GEMINI_MODEL;
+  assert.strictEqual(res.code, 200, JSON.stringify(res.body));
+  assert.ok(lastGeminiUrl.includes('/models/gemini-flash-lite-latest:generateContent'), 'phải fallback sang gemini-flash-lite-latest khi 503');
   assert.strictEqual(res.body.data.phi_so, '90000000');
 
   // 11) Kiểm tra thứ tự ưu tiên của pickFlashModel
@@ -163,6 +179,10 @@ global.fetch = async (url, opts) => {
   assert.strictEqual(
     handler.pickFlashModel(mk(['gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest']), 'gemini-flash-latest'),
     'gemini-flash-lite-latest'
+  );
+  assert.strictEqual(
+    handler.pickFlashModel(mk(['gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest']), new Set(['gemini-flash-latest', 'gemini-flash-lite-latest'])),
+    'gemini-3.5-flash'
   );
   assert.strictEqual(
     handler.pickFlashModel(mk([
