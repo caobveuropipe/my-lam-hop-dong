@@ -1,0 +1,127 @@
+// Vercel Serverless Function: nhận file/văn bản/link -> Gemini -> JSON các trường hợp đồng.
+// Khóa API chỉ nằm ở biến môi trường của Vercel, không bao giờ lộ ra trình duyệt.
+
+const MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+const ALLOWED_MIME = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp']);
+const MAX_TEXT = 150000; // ký tự cho mỗi nguồn văn bản
+
+const STR = { type: 'STRING' };
+const SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    a_ten: STR, a_diachi: STR, a_daidien: STR, a_chucvu: STR,
+    a_dienthoai: STR, a_mst: STR, a_taikhoan: STR,
+    phi_so: STR, tu_pct: STR, tu_ngay: STR, l1_pct: STR, ban_giao: STR,
+    ghi_chu: STR,
+  },
+  required: ['a_ten', 'a_diachi', 'a_daidien', 'a_chucvu', 'a_dienthoai', 'a_mst', 'a_taikhoan',
+             'phi_so', 'tu_pct', 'tu_ngay', 'l1_pct', 'ban_giao', 'ghi_chu'],
+};
+
+const PROMPT = `Bạn là trợ lý nhập liệu cho công ty dịch vụ kế toán AFT Long Tín (Bên B).
+Từ các tài liệu đính kèm (thông tin đăng ký doanh nghiệp của KHÁCH HÀNG và/hoặc báo giá), hãy trích xuất thông tin để điền hợp đồng dịch vụ. KHÁCH HÀNG chính là Bên A.
+
+Quy tắc:
+- Bên A là khách hàng. TUYỆT ĐỐI không lấy thông tin của AFT Long Tín (MST 0108542343) hay của Bên B.
+- Nếu tài liệu có "Khối thông tin cũ" và "Khối thông tin mới" (công bố thay đổi đăng ký doanh nghiệp), dùng thông tin MỚI.
+- a_ten: tên công ty viết bằng tiếng Việt. a_diachi: địa chỉ trụ sở chính.
+- a_daidien: người đại diện theo pháp luật, thêm "Ông" nếu giới tính Nam, "Bà" nếu Nữ, ví dụ "Ông Nguyễn Văn A". Viết hoa chữ cái đầu mỗi từ (không viết hoa toàn bộ).
+- a_chucvu: chức danh của người đại diện (ví dụ "Giám đốc").
+- a_mst: mã số doanh nghiệp / mã số thuế của khách, chỉ gồm chữ số (có thể có dấu gạch ngang nếu là mã chi nhánh).
+- a_dienthoai, a_taikhoan: chỉ điền nếu có trong tài liệu, nếu không để chuỗi rỗng.
+- phi_so: phí dịch vụ CUỐI CÙNG khách phải trả chưa VAT (ưu tiên dòng "tổng sau giảm giá" nếu có), chỉ chữ số, không dấu chấm phẩy, ví dụ "90000000".
+- tu_pct: % tạm ứng sau khi ký. tu_ngay: số ngày phải tạm ứng kể từ khi ký. l1_pct: % thanh toán lần 1 (tiếp theo). Chỉ trả về con số.
+- ban_giao: danh sách hồ sơ khách nhận khi bàn giao (nếu có), viết ngắn gọn, không có dấu chấm cuối.
+- KHÔNG đoán. Không có trong tài liệu thì trả chuỗi rỗng "".
+- ghi_chu: ghi ngắn gọn bằng tiếng Việt mọi điểm không chắc chắn, mâu thuẫn giữa các tài liệu, hoặc chữ mờ khó đọc. Nếu không có vấn đề thì để rỗng.`;
+
+function googleExportUrl(link) {
+  const m = String(link).trim().match(/^https:\/\/docs\.google\.com\/(document|spreadsheets)(?:\/u\/\d+)?\/d\/([\w-]{20,})/);
+  if (!m) return null;
+  return m[1] === 'document'
+    ? `https://docs.google.com/document/d/${m[2]}/export?format=txt`
+    : `https://docs.google.com/spreadsheets/d/${m[2]}/export?format=csv`;
+}
+
+async function fetchGoogleDoc(link) {
+  const url = googleExportUrl(link);
+  if (!url) throw new Error('Link không hợp lệ. Chỉ hỗ trợ link Google Docs hoặc Google Sheets (docs.google.com).');
+  const r = await fetch(url, { redirect: 'follow' });
+  const type = r.headers.get('content-type') || '';
+  if (!r.ok || type.includes('text/html')) {
+    throw new Error('Không đọc được link. Hãy chia sẻ tài liệu ở chế độ "Bất kỳ ai có đường liên kết" (người xem).');
+  }
+  return (await r.text()).slice(0, MAX_TEXT);
+}
+
+function cleanDigits(v) { return String(v || '').replace(/\D/g, ''); }
+function clean(raw) {
+  const o = {};
+  for (const k of Object.keys(SCHEMA.properties)) o[k] = String(raw[k] == null ? '' : raw[k]).trim();
+  o.phi_so = cleanDigits(o.phi_so);
+  o.tu_pct = cleanDigits(o.tu_pct);
+  o.tu_ngay = cleanDigits(o.tu_ngay);
+  o.l1_pct = cleanDigits(o.l1_pct);
+  return o;
+}
+
+async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Chỉ hỗ trợ POST' });
+
+  const code = process.env.ACCESS_CODE;
+  if (code && req.headers['x-access-code'] !== code) {
+    return res.status(401).json({ error: 'Sai hoặc thiếu mã truy cập.' });
+  }
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(500).json({ error: 'Máy chủ chưa cấu hình GEMINI_API_KEY.' });
+
+  try {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    const parts = [{ text: PROMPT }];
+    let n = 0;
+
+    for (const f of body.files || []) {
+      if (!ALLOWED_MIME.has(f.mimeType)) throw new Error('Định dạng không hỗ trợ: ' + f.name);
+      parts.push({ text: `--- File: ${f.name} ---` });
+      parts.push({ inlineData: { mimeType: f.mimeType, data: f.data } });
+      n++;
+    }
+    for (const t of body.texts || []) {
+      parts.push({ text: `--- Nội dung file: ${t.name} ---\n${String(t.text || '').slice(0, MAX_TEXT)}` });
+      n++;
+    }
+    for (const link of body.links || []) {
+      const text = await fetchGoogleDoc(link);
+      parts.push({ text: `--- Nội dung link Google: ${link} ---\n${text}` });
+      n++;
+    }
+    if (!n) throw new Error('Chưa có tài liệu nào để đọc.');
+
+    const r = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: SCHEMA },
+        }),
+      }
+    );
+    const rawText = await r.text();
+    let j;
+    try { j = JSON.parse(rawText); } catch {
+      throw new Error(`Gemini trả về phản hồi không hợp lệ (HTTP ${r.status}).`);
+    }
+    if (!r.ok) throw new Error('Gemini báo lỗi: ' + (j.error && j.error.message || r.status));
+    const text = ((j.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('');
+    if (!text) throw new Error('Gemini không trả về nội dung (có thể bị chặn bởi bộ lọc an toàn).');
+    return res.status(200).json({ data: clean(JSON.parse(text)) });
+  } catch (e) {
+    return res.status(400).json({ error: e.message || String(e) });
+  }
+}
+
+module.exports = handler;
+module.exports.googleExportUrl = googleExportUrl;
+module.exports.clean = clean;

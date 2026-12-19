@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tạo hợp đồng dịch vụ – AFT Long Tín</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="w">
+  <h1>Tạo hợp đồng dịch vụ</h1>
+  <p class="s">Tải lên hồ sơ khách hàng và báo giá (PDF, ảnh, Excel, Word) hoặc dán link Google Docs. Hệ thống tự đọc, điền sẵn vào form để anh/chị soát lại, rồi xuất file Word theo đúng mẫu hợp đồng.</p>
+
+  <div class="c">
+    <h2>1. Tải tài liệu để tự động điền</h2>
+    <div id="drop" class="drop">
+      <input id="file" type="file" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.csv,.docx">
+      <b>Kéo thả file vào đây</b> hoặc <a href="#" id="pick">chọn file</a>
+      <div class="h">PDF, ảnh (PNG/JPG/WEBP), Excel (.xlsx/.xls/.csv), Word (.docx). Có thể chọn nhiều file cùng lúc.</div>
+    </div>
+    <ul id="list" class="list"></ul>
+    <div class="f" style="margin-top:10px"><label>Hoặc dán link Google Docs / Google Sheets (phải chia sẻ "Bất kỳ ai có liên kết")</label>
+      <input id="link" placeholder="https://docs.google.com/document/d/..."></div>
+    <div class="g" style="margin-top:10px">
+      <div class="f"><label>Mã truy cập (nếu quản trị viên có đặt)</label><input id="code" type="password" autocomplete="off"></div>
+    </div>
+    <div class="r"><button class="p" id="read">Đọc thông tin</button><span id="rmsg" class="h"></span></div>
+    <div id="note" class="warn" hidden></div>
+  </div>
+
+  <div class="c"><h2>2. Hợp đồng</h2><div class="g">
+    <div class="f"><label>Số hợp đồng</label><input id="SO_HD" placeholder="vd: 30/2026/HĐDVTV"></div>
+    <div class="f"><label>Ngày ký (ngày / tháng / năm)</label><div class="dt"><input id="NGAY" size="2"><input id="THANG" size="2"><input id="NAM" size="4"></div></div>
+  </div></div>
+
+  <div class="c"><h2>3. Bên A – Khách hàng</h2><div class="g">
+    <div class="f full"><label>Tên công ty (tự viết hoa)</label><input id="A_TEN"></div>
+    <div class="f full"><label>Địa chỉ</label><input id="A_DIACHI"></div>
+    <div class="f"><label>Người đại diện (kèm Ông/Bà)</label><input id="A_DAIDIEN"></div>
+    <div class="f"><label>Chức vụ</label><input id="A_CHUCVU" value="Giám đốc"></div>
+    <div class="f"><label>Điện thoại</label><input id="A_DIENTHOAI"></div>
+    <div class="f"><label>Mã số thuế</label><input id="A_MST"></div>
+    <div class="f full"><label>Tài khoản (có thể để trống)</label><input id="A_TAIKHOAN"></div>
+  </div></div>
+
+  <div class="c"><h2>4. Phí dịch vụ và thanh toán</h2><div class="g">
+    <div class="f"><label>Phí dịch vụ trọn gói (VNĐ, chưa VAT)</label><input id="PHI_SO" inputmode="numeric"><span class="h" id="chu"></span></div>
+    <div class="f"><label>Tạm ứng (%)</label><input id="TU_PCT" inputmode="numeric" value="50"></div>
+    <div class="f"><label>Tạm ứng trong vòng (ngày) kể từ khi ký</label><input id="TU_NGAY" inputmode="numeric" value="5"></div>
+    <div class="f"><label>Lần 1 – sau khi hai bên chốt số liệu (%)</label><input id="L1_PCT" inputmode="numeric" value="35"><span class="h" id="lk"></span></div>
+    <div class="f full"><label>Hồ sơ Bên A nhận khi bàn giao (Lần 2)</label><textarea id="BAN_GIAO" rows="2"></textarea></div>
+  </div></div>
+
+  <div class="r">
+    <button class="p" id="go">Tải hợp đồng (.docx)</button>
+    <button id="clr">Xóa form</button>
+  </div>
+  <p class="h" id="msg">Tải về rồi mở bằng Word, bấm Ctrl+P để in. Luôn kiểm tra lại các ô đã tô màu trước khi ký.</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="lib.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

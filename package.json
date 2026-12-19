@@ -1,0 +1,15 @@
+{
+  "name": "contract-tool",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Công cụ tạo hợp đồng dịch vụ từ file/ảnh/link, đọc bằng Gemini",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node test/extract.test.js"
+  },
+  "devDependencies": {
+    "jszip": "^3.10.1"
+  }
+}

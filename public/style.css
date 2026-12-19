@@ -1,0 +1,26 @@
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1c2430;--mut:#667085;--bd:#d6dae1;--ac:#1f5fbf;--acx:#fff;--hl:#fff7d6;--wb:#fdecea;--wt:#8a1c13}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d222a;--tx:#e8ebf0;--mut:#98a2b3;--bd:#343b47;--ac:#5b9bff;--acx:#0b1220;--hl:#3b3413;--wb:#3a1c19;--wt:#ffb4ab}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,Segoe UI,Arial,sans-serif}
+.w{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:21px;margin:6px 0 2px}p.s{color:var(--mut);margin:0 0 16px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.c h2{font-size:15px;margin:0 0 12px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:640px){.g{grid-template-columns:1fr}}
+.f{display:flex;flex-direction:column;gap:4px}.f.full{grid-column:1/-1}
+.dt{display:flex;gap:6px}
+label{font-size:13px;color:var(--mut)}
+input,textarea{font:inherit;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+input:focus,textarea:focus{outline:2px solid var(--ac);border-color:transparent}
+input.auto,textarea.auto{background:var(--hl)}
+.r{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+button{font:inherit;padding:10px 16px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}
+button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+button:disabled{opacity:.55;cursor:wait}
+.h{font-size:13px;color:var(--mut)}.ok{color:var(--ac);font-weight:600}
+.drop{border:2px dashed var(--bd);border-radius:10px;padding:22px;text-align:center}
+.drop.over{border-color:var(--ac);background:var(--hl)}
+.drop a{color:var(--ac)}
+.list{list-style:none;padding:0;margin:10px 0 0}
+.list li{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px;margin-bottom:6px;font-size:14px}
+.list button{padding:0 8px;font-size:16px;line-height:1.4}
+.warn{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--wb);color:var(--wt);font-size:14px;white-space:pre-wrap}
