@@ -27,7 +27,7 @@ test/extract.test.js                   Kiểm tra tự động (npm test)
    | Tên | Giá trị | Bắt buộc |
    |---|---|---|
    | `GEMINI_API_KEY` | khóa ở bước 3 | Có |
-   | `GEMINI_MODEL` | mặc định `gemini-2.5-flash` | Không |
+   | `GEMINI_MODEL` | mặc định `gemini-flash-latest` (tự theo bản Flash mới nhất, tự chọn model thay thế nếu model cũ bị ngừng hỗ trợ) | Không |
    | `ACCESS_CODE` | một mã bí mật, nhân viên nhập khi đọc file | Nên đặt |
 
 5. **Deployments → Redeploy** để biến môi trường có hiệu lực.

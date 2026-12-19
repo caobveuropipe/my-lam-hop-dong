@@ -11,14 +11,47 @@ const geminiReply = {
   a_taikhoan: '', phi_so: '90.000.000', tu_pct: '50%', tu_ngay: '5 ngày', l1_pct: '35', ban_giao: 'Bộ hồ sơ khai thuế', ghi_chu: '',
 };
 let lastGeminiBody = null;
+let lastGeminiUrl = null;
 global.fetch = async (url, opts) => {
-  if (String(url).startsWith('https://generativelanguage.googleapis.com/')) {
+  const u = String(url);
+  if (u === 'https://generativelanguage.googleapis.com/v1beta/models') {
     assert.ok(opts.headers['x-goog-api-key'], 'phải gửi khóa qua header');
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        models: [
+          { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
+          { name: 'models/gemini-flash-latest', supportedGenerationMethods: ['generateContent'] },
+          { name: 'models/gemini-3.5-flash', supportedGenerationMethods: ['generateContent'] },
+        ],
+      }),
+    };
+  }
+  if (u.startsWith('https://generativelanguage.googleapis.com/')) {
+    assert.ok(opts.headers['x-goog-api-key'], 'phải gửi khóa qua header');
+    lastGeminiUrl = u;
+    if (u.includes('/models/retired-model:generateContent')) {
+      return {
+        ok: false,
+        status: 404,
+        text: async () => JSON.stringify({ error: { message: 'Model not found' } }),
+      };
+    }
     lastGeminiBody = JSON.parse(opts.body);
     return {
       ok: true,
       status: 200,
-      text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(geminiReply) }] } }] }),
+      text: async () => JSON.stringify({
+        candidates: [{
+          content: {
+            parts: [
+              { thought: true, text: 'suy luận nội bộ' },
+              { text: JSON.stringify(geminiReply) },
+            ],
+          },
+        }],
+      }),
       json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(geminiReply) }] } }] }),
     };
   }
@@ -108,6 +141,45 @@ global.fetch = async (url, opts) => {
   const xmlPct = await (await JSZip.loadAsync(outPct)).file('word/document.xml').async('string');
   assert.ok(xmlPct.includes('85%'), 'phải tính đúng lũy kế 85%');
   assert.ok(!xmlPct.includes('NaN'), 'không được xuất hiện NaN');
+
+  // 9) Mặc định dùng gemini-flash-latest và bỏ qua phần thought
+  assert.ok(lastGeminiUrl.includes('/models/gemini-flash-latest:generateContent'), 'phải mặc định gọi gemini-flash-latest');
+
+  // 10) Tự động fallback sang gemini-flash-latest khi model cấu hình bị 404
+  process.env.GEMINI_MODEL = 'retired-model';
+  res = mockRes();
+  await handler({ method: 'POST', headers: {}, body: { texts: [{ name: 'x', text: 'y' }] } }, res);
+  delete process.env.GEMINI_MODEL;
+  assert.strictEqual(res.code, 200, JSON.stringify(res.body));
+  assert.ok(lastGeminiUrl.includes('/models/gemini-flash-latest:generateContent'), 'phải fallback sang gemini-flash-latest');
+  assert.strictEqual(res.body.data.phi_so, '90000000');
+
+  // 11) Kiểm tra thứ tự ưu tiên của pickFlashModel
+  const mk = names => names.map(name => ({ name: 'models/' + name, supportedGenerationMethods: ['generateContent'] }));
+  assert.strictEqual(
+    handler.pickFlashModel(mk(['gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest']), 'retired-model'),
+    'gemini-flash-latest'
+  );
+  assert.strictEqual(
+    handler.pickFlashModel(mk(['gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest']), 'gemini-flash-latest'),
+    'gemini-flash-lite-latest'
+  );
+  assert.strictEqual(
+    handler.pickFlashModel(mk([
+      'gemini-2.5-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash',
+      'gemini-4.0-flash-preview',
+      'gemini-9-flash-tts',
+      'gemini-9-flash-image',
+      'gemini-3.10-flash',
+    ]), 'gemini-3.10-flash'),
+    'gemini-3.5-flash'
+  );
+  assert.strictEqual(
+    handler.pickFlashModel(mk(['gemini-3.5-flash', 'gemini-3.10-flash']), 'retired-model'),
+    'gemini-3.10-flash'
+  );
 
   console.log('Tất cả kiểm tra đạt.');
 })().catch(e => { console.error('THẤT BẠI:', e); process.exit(1); });

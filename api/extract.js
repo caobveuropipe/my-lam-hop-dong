@@ -1,7 +1,8 @@
 // Vercel Serverless Function: nhận file/văn bản/link -> Gemini -> JSON các trường hợp đồng.
 // Khóa API chỉ nằm ở biến môi trường của Vercel, không bao giờ lộ ra trình duyệt.
 
-const MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+const DEFAULT_MODEL = 'gemini-flash-latest';
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const ALLOWED_MIME = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp']);
 const MAX_TEXT = 150000; // ký tự cho mỗi nguồn văn bản
 
@@ -54,6 +55,46 @@ async function fetchGoogleDoc(link) {
   return (await r.text()).slice(0, MAX_TEXT);
 }
 
+function pickFlashModel(models, exclude) {
+  const names = (models || [])
+    .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+    .map(m => String(m.name || '').replace(/^models\//, ''))
+    .filter(n => n && n !== exclude);
+  for (const preferred of ['gemini-flash-latest', 'gemini-flash-lite-latest']) {
+    if (names.includes(preferred)) return preferred;
+  }
+  const stableFlash = names
+    .filter(n => /^gemini-\d+(?:\.\d+)?-flash(?:-lite)?$/.test(n))
+    .sort((a, b) => {
+      const va = a.match(/^gemini-(\d+)(?:\.(\d+))?/);
+      const vb = b.match(/^gemini-(\d+)(?:\.(\d+))?/);
+      const diff = (Number(vb[1]) - Number(va[1])) || (Number(vb[2] || 0) - Number(va[2] || 0));
+      if (diff) return diff;
+      return Number(a.endsWith('-lite')) - Number(b.endsWith('-lite'));
+    });
+  return stableFlash[0] || names.find(n => n.startsWith('gemini-') && !/(tts|image|transcribe|computer-use|robotics|preview)/.test(n)) || null;
+}
+
+async function callGemini(model, key, parts) {
+  const r = await fetch(
+    `${GEMINI_BASE}/${model}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: SCHEMA },
+      }),
+    }
+  );
+  const rawText = await r.text();
+  let j;
+  try { j = JSON.parse(rawText); } catch {
+    throw new Error(`Gemini trả về phản hồi không hợp lệ (HTTP ${r.status}).`);
+  }
+  return { r, j };
+}
+
 function cleanDigits(v) { return String(v || '').replace(/\D/g, ''); }
 function clean(raw) {
   const o = {};
@@ -72,7 +113,7 @@ async function handler(req, res) {
   if (code && req.headers['x-access-code'] !== code) {
     return res.status(401).json({ error: 'Sai hoặc thiếu mã truy cập.' });
   }
-  const key = process.env.GEMINI_API_KEY;
+  const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return res.status(500).json({ error: 'Máy chủ chưa cấu hình GEMINI_API_KEY.' });
 
   try {
@@ -97,24 +138,18 @@ async function handler(req, res) {
     }
     if (!n) throw new Error('Chưa có tài liệu nào để đọc.');
 
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: SCHEMA },
-        }),
+    const model = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
+    let { r, j } = await callGemini(model, key, parts);
+    if (r.status === 404) {
+      const listResp = await fetch(GEMINI_BASE, { headers: { 'x-goog-api-key': key } });
+      if (listResp.ok) {
+        const list = await listResp.json();
+        const fallback = pickFlashModel(list.models, model);
+        if (fallback) ({ r, j } = await callGemini(fallback, key, parts));
       }
-    );
-    const rawText = await r.text();
-    let j;
-    try { j = JSON.parse(rawText); } catch {
-      throw new Error(`Gemini trả về phản hồi không hợp lệ (HTTP ${r.status}).`);
     }
     if (!r.ok) throw new Error('Gemini báo lỗi: ' + (j.error && j.error.message || r.status));
-    const text = ((j.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('');
+    const text = ((j.candidates || [])[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
     if (!text) throw new Error('Gemini không trả về nội dung (có thể bị chặn bởi bộ lọc an toàn).');
     return res.status(200).json({ data: clean(JSON.parse(text)) });
   } catch (e) {
@@ -124,4 +159,5 @@ async function handler(req, res) {
 
 module.exports = handler;
 module.exports.googleExportUrl = googleExportUrl;
+module.exports.pickFlashModel = pickFlashModel;
 module.exports.clean = clean;
