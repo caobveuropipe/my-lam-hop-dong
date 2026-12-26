@@ -150,6 +150,24 @@
   $('clr').onclick = function () { picked = []; renderList(); $('link').value = ''; $('note').hidden = true; $('rmsg').textContent = ''; resetDefaults(); };
 
   /* ---------- Chuyển tab chính ---------- */
+  var currentInvoiceSubTab = 'purchase';
+  function setInvoiceSubTab(sub, syncHash) {
+    var isSales = sub === 'sales';
+    currentInvoiceSubTab = isSales ? 'sales' : 'purchase';
+    $('invoiceFrame').hidden = isSales;
+    $('invoiceSalesFrame').hidden = !isSales;
+    $('subTabPurchase').classList.toggle('on', !isSales);
+    $('subTabSales').classList.toggle('on', isSales);
+    $('subTabPurchase').setAttribute('aria-selected', String(!isSales));
+    $('subTabSales').setAttribute('aria-selected', String(isSales));
+    if (!$('panelInvoice').hidden) {
+      document.title = isSales ? 'Đối chiếu hoá đơn bán ra' : 'Đối chiếu hoá đơn mua vào';
+      if (syncHash) {
+        var hash = isSales ? '#check-hoa-don-ban-ra' : '#check-hoa-don';
+        if (window.location.hash !== hash) history.replaceState(null, '', hash);
+      }
+    }
+  }
   function setMainTab(name, syncHash) {
     var isInvoice = name === 'invoice';
     $('panelContract').hidden = isInvoice;
@@ -159,18 +177,33 @@
     $('tabBtnContract').setAttribute('aria-selected', String(!isInvoice));
     $('tabBtnInvoice').setAttribute('aria-selected', String(isInvoice));
     document.body.classList.toggle('frame-mode', isInvoice);
-    document.title = isInvoice ? 'Đối chiếu hoá đơn mua vào' : 'Tạo hợp đồng dịch vụ – AFT Long Tín';
-    if (syncHash) {
-      var hash = isInvoice ? '#check-hoa-don' : '#lam-hop-dong';
-      if (window.location.hash !== hash) history.replaceState(null, '', hash);
+    if (isInvoice) {
+      setInvoiceSubTab(currentInvoiceSubTab, syncHash);
+    } else {
+      document.title = 'Tạo hợp đồng dịch vụ – AFT Long Tín';
+      if (syncHash && window.location.hash !== '#lam-hop-dong') {
+        history.replaceState(null, '', '#lam-hop-dong');
+      }
+    }
+  }
+  function syncFromHash() {
+    var h = window.location.hash;
+    if (h === '#check-hoa-don-ban-ra') {
+      currentInvoiceSubTab = 'sales';
+      setMainTab('invoice', false);
+    } else if (h === '#check-hoa-don' || h === '#check-hoa-don-mua-vao') {
+      currentInvoiceSubTab = 'purchase';
+      setMainTab('invoice', false);
+    } else {
+      setMainTab('contract', false);
     }
   }
   $('tabBtnContract').onclick = function () { setMainTab('contract', true); };
   $('tabBtnInvoice').onclick = function () { setMainTab('invoice', true); };
-  window.addEventListener('hashchange', function () {
-    setMainTab(window.location.hash === '#check-hoa-don' ? 'invoice' : 'contract', false);
-  });
-  setMainTab(window.location.hash === '#check-hoa-don' ? 'invoice' : 'contract', false);
+  $('subTabPurchase').onclick = function () { setInvoiceSubTab('purchase', true); };
+  $('subTabSales').onclick = function () { setInvoiceSubTab('sales', true); };
+  window.addEventListener('hashchange', syncFromHash);
+  syncFromHash();
 
   resetDefaults();
 })();

@@ -67,7 +67,16 @@
 </div>
 </section>
 <section id="panelInvoice" class="tab-frame-wrap" role="tabpanel" aria-labelledby="tabBtnInvoice" hidden>
-  <iframe id="invoiceFrame" class="tab-frame" src="check-hoa-don.html" title="Đối chiếu hoá đơn mua vào"></iframe>
+  <div class="subtabs" role="tablist" aria-label="Loại đối chiếu hoá đơn">
+    <div class="subtabs-in">
+      <button type="button" class="subtab on" id="subTabPurchase" role="tab" aria-selected="true" aria-controls="invoiceFrame">Đối chiếu hoá đơn mua vào</button>
+      <button type="button" class="subtab" id="subTabSales" role="tab" aria-selected="false" aria-controls="invoiceSalesFrame">Đối chiếu hoá đơn bán ra</button>
+    </div>
+  </div>
+  <div class="tab-frames">
+    <iframe id="invoiceFrame" class="tab-frame" src="check-hoa-don.html" title="Đối chiếu hoá đơn mua vào"></iframe>
+    <iframe id="invoiceSalesFrame" class="tab-frame" src="check-hoa-don-ban-ra.html" title="Đối chiếu hoá đơn bán ra" hidden></iframe>
+  </div>
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
