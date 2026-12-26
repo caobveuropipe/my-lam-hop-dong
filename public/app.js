@@ -149,5 +149,28 @@
   };
   $('clr').onclick = function () { picked = []; renderList(); $('link').value = ''; $('note').hidden = true; $('rmsg').textContent = ''; resetDefaults(); };
 
+  /* ---------- Chuyển tab chính ---------- */
+  function setMainTab(name, syncHash) {
+    var isInvoice = name === 'invoice';
+    $('panelContract').hidden = isInvoice;
+    $('panelInvoice').hidden = !isInvoice;
+    $('tabBtnContract').classList.toggle('on', !isInvoice);
+    $('tabBtnInvoice').classList.toggle('on', isInvoice);
+    $('tabBtnContract').setAttribute('aria-selected', String(!isInvoice));
+    $('tabBtnInvoice').setAttribute('aria-selected', String(isInvoice));
+    document.body.classList.toggle('frame-mode', isInvoice);
+    document.title = isInvoice ? 'Đối chiếu hoá đơn mua vào' : 'Tạo hợp đồng dịch vụ – AFT Long Tín';
+    if (syncHash) {
+      var hash = isInvoice ? '#check-hoa-don' : '#lam-hop-dong';
+      if (window.location.hash !== hash) history.replaceState(null, '', hash);
+    }
+  }
+  $('tabBtnContract').onclick = function () { setMainTab('contract', true); };
+  $('tabBtnInvoice').onclick = function () { setMainTab('invoice', true); };
+  window.addEventListener('hashchange', function () {
+    setMainTab(window.location.hash === '#check-hoa-don' ? 'invoice' : 'contract', false);
+  });
+  setMainTab(window.location.hash === '#check-hoa-don' ? 'invoice' : 'contract', false);
+
   resetDefaults();
 })();

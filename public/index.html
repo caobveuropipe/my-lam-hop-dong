@@ -8,6 +8,13 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%231f5fbf'/><text x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='Arial'>H</text></svg>">
 </head>
 <body>
+<nav class="tabs" role="tablist" aria-label="Chức năng">
+  <div class="tabs-in">
+    <button type="button" class="tab on" id="tabBtnContract" role="tab" aria-selected="true" aria-controls="panelContract">Làm hợp đồng</button>
+    <button type="button" class="tab" id="tabBtnInvoice" role="tab" aria-selected="false" aria-controls="panelInvoice">Check hoá đơn</button>
+  </div>
+</nav>
+<section id="panelContract" role="tabpanel" aria-labelledby="tabBtnContract">
 <div class="w">
   <h1>Tạo hợp đồng dịch vụ</h1>
   <p class="s">Tải lên hồ sơ khách hàng và báo giá (PDF, ảnh, Excel, Word) hoặc dán link Google Docs. Hệ thống tự đọc, điền sẵn vào form để anh/chị soát lại, rồi xuất file Word theo đúng mẫu hợp đồng.</p>
@@ -58,6 +65,10 @@
   </div>
   <p class="h" id="msg">Tải về rồi mở bằng Word, bấm Ctrl+P để in. Luôn kiểm tra lại các ô đã tô màu trước khi ký.</p>
 </div>
+</section>
+<section id="panelInvoice" class="tab-frame-wrap" role="tabpanel" aria-labelledby="tabBtnInvoice" hidden>
+  <iframe id="invoiceFrame" class="tab-frame" src="check-hoa-don.html" title="Đối chiếu hoá đơn mua vào"></iframe>
+</section>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>

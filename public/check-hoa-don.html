@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Đối chiếu hoá đơn mua vào</title>
+<meta name="claude:search" content="Công cụ đối chiếu hoá đơn mua vào giữa hai file Excel theo mã số thuế, số hoá đơn và ngày. Người dùng chọn hai file, xem các dòng sai lệch và xuất báo cáo Excel. Có trang giải thích logic.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#17202a;--mut:#5d6975;--line:#d9dee4;--acc:#0f6b5c;--on:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161a;--card:#1b2127;--ink:#e8ecef;--mut:#9ba7b2;--line:#323b44;--acc:#4cc2ac;--on:#07211c;--bad:#ff8a80}}
+:root[data-theme="dark"]{--bg:#12161a;--card:#1b2127;--ink:#e8ecef;--mut:#9ba7b2;--line:#323b44;--acc:#4cc2ac;--on:#07211c;--bad:#ff8a80}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:16px}h1{font-size:1.4rem}h2{font-size:1.1rem}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:6px;cursor:pointer}
+button.on,button.go{background:var(--acc);color:var(--on);border-color:var(--acc)}button:disabled{opacity:.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0}
+input{font:inherit;max-width:100%;color:var(--ink);background:var(--card)}.mut{color:var(--mut)}.bad{color:var(--bad)}
+.wrap{overflow:auto;max-height:60vh}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}th{background:var(--card);position:sticky;top:0}
+.drops{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:26px 14px;text-align:center;cursor:pointer;overflow-wrap:anywhere}
+.drop:hover,.drop:focus-within,.drop.over{border-color:var(--acc)}.drop.ok{border-style:solid;border-color:var(--acc)}.drop.err{border-color:var(--bad)}
+.drop b{display:block;font-size:1.05rem}.drop input{position:absolute;opacity:0;width:1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button b{display:block;font-size:1.4rem}.n{text-align:right;white-space:nowrap}
+</style></head><body><main>
+<h1>Đối chiếu hoá đơn mua vào</h1>
+<p><button id="t1" class="on">So sánh</button> <button id="t2">Giải thích logic</button></p>
+<section id="p1">
+<div class="drops">
+<label class="drop" id="za"><input type="file" id="fa" accept=".xlsx,.xls"><b>Dữ liệu Thuế</b><span>Kéo thả file Excel vào đây hoặc bấm để chọn</span></label>
+<label class="drop" id="zb"><input type="file" id="fb" accept=".xlsx,.xls"><b>Dữ liệu MISA</b><span>Kéo thả file Excel vào đây hoặc bấm để chọn</span></label>
+</div>
+<p>Cho phép lệch tối đa (đồng): <input type="number" id="tol" value="1" min="0" style="width:80px">
+<button class="go" id="run" disabled>So sánh</button> <button id="dl" disabled>Xuất Excel</button></p>
+<p id="msg" class="mut">File được xử lý ngay trên trình duyệt, không gửi đi đâu.</p>
+<div id="out"></div>
+</section>
+<section id="p2" hidden>
+<div class="card"><h2>1. Đọc file và tìm dòng tiêu đề</h2>
+<p>Phần mềm đọc sheet đầu tiên có đủ tiêu đề, quét 30 dòng đầu và so tên cột (không phân biệt hoa thường, dấu). Bắt buộc có: Số hoá đơn, Ngày, MST người bán, Tiền chưa thuế, Tiền thuế. Cột “MST người mua” không được dùng.</p>
+<p>Dòng tiêu đề nhóm (“Nhóm HHDV mua vào…”) và dòng “Tổng cộng” được bỏ qua.</p></div>
+<div class="card"><h2>2. Chuẩn hoá</h2>
+<ul><li><b>Số hoá đơn:</b> bỏ khoảng trắng và các số 0 ở đầu (00000451 = 451).</li>
+<li><b>MST:</b> bỏ khoảng trắng, dấu gạch và số 0 ở đầu (tránh Excel làm mất số 0). Đuôi chi nhánh như -042 vẫn được so.</li>
+<li><b>Ngày:</b> đưa về dd/mm/yyyy.</li>
+<li><b>Gộp dòng:</b> nhiều dòng cùng MST + số HĐ + ngày (nhiều thuế suất, nhiều mặt hàng) được cộng tiền lại trước khi so. Nếu vẫn lệch, báo cáo nhắc kiểm tra ghi trùng.</li>
+<li><b>Ngoại tệ:</b> File có cột tỷ giá thì tiền được nhân tỷ giá.</li></ul></div>
+<div class="card"><h2>3. Ghép hoá đơn</h2>
+<p><b>Khoá: MST + Số HĐ + Ngày HĐ.</b> Hoá đơn còn lẻ được thử ghép lần 2: trùng Số HĐ + Ngày (sai MST), trùng MST + Số HĐ (sai ngày), trùng MST + Ngày + Tiền hàng (sai số HĐ). Đây là cặp nghi ngờ, cần mở chứng từ kiểm tra.</p></div>
+<div class="card"><h2>4. Năm nhóm kết quả</h2><p>Mỗi hoá đơn chỉ thuộc một nhóm.</p>
+<ul><li><b>Lệch tiền:</b> khớp khoá nhưng khác tiền hàng hoặc tiền thuế. Nếu hai khoản này khớp mà tổng thanh toán khác (phí, chiết khấu) thì báo lệch tổng tiền.</li>
+<li><b>Nghi ghi trùng:</b> một bên có nhiều dòng và tiền hàng gấp đúng 2, 3… lần bên kia.</li>
+<li><b>Sai MST / Số / Ngày:</b> cặp ghép lần 2, kèm khoản tiền lệch nếu có.</li>
+<li><b>Chỉ Thuế có:</b> MISA chưa ghi.</li><li><b>Chỉ MISA có:</b> không thấy trên dữ liệu Thuế.</li></ul>
+<p>Hoá đơn khớp chỉ được đếm, không liệt kê. Chênh lệch = Thuế − MISA. “Dòng” là số dòng trong file gốc. Hoá đơn Thuế có trạng thái khác “Hóa đơn mới” được ghi thêm ở cột người bán.</p></div>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script id="core">
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
+const PAT={so:[/^so (hoa don|hd)$/,/so hoa don/],ngay:[/^ngay (hoa don|hd|lap)$/,/^ngay lap/,/^ngay.*hoa don/],
+mst:[/(mst|ma so thue).*(nguoi ban|nha cung cap|ncc)/,/^(mst|ma so thue)$/],pre:[/chua (co )?thue/,/truoc thue/],
+vat:[/tong tien thue/,/^(tien )?thue gtgt$/,/^tien thue$/],total:[/tong (tien )?thanh toan/,/sau thue/],
+ten:[/^ten nguoi ban/,/ten (nha cung cap|ncc)/],tt:[/^trang thai/],tg:[/^ty gia/],kh:[/^ky hieu hoa don/]};
+const num=v=>{if(typeof v==='number')return v;let s=String(v??'').replace(/[^\d.,()-]/g,'');if(!s)return 0;const neg=/^\(|^-/.test(s);s=s.replace(/[()-]/g,'');
+s=/^\d{1,3}([.,]\d{3})+$/.test(s)?s.replace(/[.,]/g,''):s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');return (neg?-1:1)*(+s||0)};
+const p2=n=>String(n).padStart(2,'0');
+const date=v=>{if(typeof v==='number'){const d=XLSX.SSF.parse_date_code(v);return d?p2(d.d)+'/'+p2(d.m)+'/'+d.y:''}
+const s=String(v??'').trim();let m=s.match(/^(\d{4})-(\d\d?)-(\d\d?)/);if(m)return p2(m[3])+'/'+p2(m[2])+'/'+m[1];
+m=s.match(/^(\d\d?)[\/.-](\d\d?)[\/.-](\d{4})/);return m?p2(m[1])+'/'+p2(m[2])+'/'+m[3]:''};
+const strip=v=>String(v??'').replace(/[^0-9a-z]/gi,'').toUpperCase().replace(/^0+(?=.)/,'');
+function parse(wb,label){
+ for(const name of wb.SheetNames){
+  const ws=wb.Sheets[name],rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:'',blankrows:true});
+  const first=XLSX.utils.decode_range(ws['!ref']||'A1').s.r;
+  for(let h=0;h<Math.min(30,rows.length);h++){
+   const heads=rows[h].map(norm),c={};
+   for(const k in PAT)for(const re of PAT[k]){const i=heads.findIndex(x=>re.test(x));if(i>=0){c[k]=i;break}}
+   if(!['so','ngay','mst','pre','vat'].every(k=>k in c))continue;
+   const map=new Map();let lines=0;
+   rows.slice(h+1).forEach((r,i)=>{
+    const so=String(r[c.so]).trim(),ngay=date(r[c.ngay]),mst=String(r[c.mst]).trim();
+    if(!/\d/.test(so)||(!ngay&&!mst)||/^(tong|nhom)/.test(norm(so)))return;
+    lines++;
+    const rate='tg'in c&&num(r[c.tg])||1,pre=num(r[c.pre])*rate,vat=num(r[c.vat])*rate;
+    const total='total'in c&&r[c.total]!==''?num(r[c.total])*rate:pre+vat;
+    const key=[strip(mst),strip(so),ngay].join('|');
+    let e=map.get(key);
+    if(!e)map.set(key,e={k:key,so:strip(so),mst,m:strip(mst),ngay,ten:r[c.ten]??'',tt:r[c.tt]??'',kh:r[c.kh]??'',pre:0,vat:0,total:0,dong:[]});
+    e.pre+=pre;e.vat+=vat;e.total+=total;e.dong.push(first+h+i+2);
+   });
+   return {list:[...map.values()],lines,header:first+h+1,sheet:name};
+  }
+ }
+ throw Error(label+': không tìm thấy dòng tiêu đề có đủ Số hoá đơn, Ngày, MST người bán, Tiền chưa thuế, Tiền thuế.');
+}
+const CATS={tien:'Lệch tiền',trung:'Nghi ghi trùng',khoa:'Sai MST / Số / Ngày',thue:'Chỉ Thuế có',misa:'Chỉ MISA có'};
+function compare(A,B,tol){
+ const rest=new Set(B),pairs=[],left=[],byKey=new Map(B.map(b=>[b.k,b]));
+ for(const a of A){const b=byKey.get(a.k);if(b){rest.delete(b);pairs.push([a,b])}else left.push(a)}
+ const eq=(x,y)=>Math.abs(x-y)<=tol+1e-6;
+ for(const test of [(a,b)=>a.so===b.so&&a.ngay===b.ngay,(a,b)=>a.so===b.so&&a.m===b.m,(a,b)=>a.m===b.m&&a.ngay===b.ngay&&eq(a.pre,b.pre)])
+  for(let i=0;i<left.length;i++){const a=left[i],b=[...rest].find(b=>test(a,b));if(b){rest.delete(b);pairs.push([a,b,true]);left.splice(i--,1)}}
+ left.forEach(a=>pairs.push([a,null]));rest.forEach(b=>pairs.push([null,b]));
+ const times=(x,y)=>x.dong.length>1&&y.pre&&Math.round(x.pre/y.pre)>1&&eq(x.pre,Math.round(x.pre/y.pre)*y.pre);
+ return pairs.map(([a,b,fuzzy])=>{
+  if(!a||!b)return {cat:a?'thue':'misa',a,b,diff:[]};
+  const diff=[];
+  if(a.m!==b.m)diff.push(['MST',a.mst||'(trống)',b.mst||'(trống)','']);
+  if(a.so!==b.so)diff.push(['Số HĐ',a.so,b.so,'']);
+  if(a.ngay!==b.ngay)diff.push(['Ngày HĐ',a.ngay,b.ngay,'']);
+  const money=(k,t)=>{if(!eq(a[k],b[k]))diff.push([t,a[k],b[k],Math.round((a[k]-b[k])*100)/100])};
+  money('pre','Tiền hàng');money('vat','Tiền thuế');
+  if(eq(a.pre,b.pre)&&eq(a.vat,b.vat))money('total','Tổng tiền');
+  const cat=!diff.length?'ok':fuzzy?'khoa':times(a,b)||times(b,a)?'trung':'tien';
+  return {cat,a,b,diff};
+ });
+}
+function view(res,cat){
+ const list=res.filter(r=>r.cat===cat),one=cat==='thue'||cat==='misa';
+ const name=x=>x.ten+(x.tt&&norm(x.tt)!=='hoa don moi'?' ['+x.tt+']':'');
+ const key=x=>[x.mst,x.so,x.ngay,name(x)];
+ if(one)return [['MST','Số HĐ','Ngày HĐ','Người bán',cat==='thue'?'Dòng Thuế':'Dòng MISA','Tiền hàng','Tiền thuế','Tổng tiền'],
+  ...list.map(r=>{const x=r.a||r.b;return [...key(x),x.dong.join(', '),x.pre,x.vat,x.total]})];
+ return [['MST','Số HĐ','Ngày HĐ','Người bán','Dòng Thuế','Dòng MISA','Nội dung lệch','Thuế','MISA','Chênh lệch'],
+  ...list.flatMap(r=>r.diff.map(d=>[...key(r.a),r.a.dong.join(', '),r.b.dong.join(', '),...d]))];
+}
+function summary(res,A,B){
+ const s=(l,k)=>Math.round(l.list.reduce((t,e)=>t+e[k],0));
+ return [['Nhóm','Số hoá đơn'],['Khớp',res.filter(r=>r.cat==='ok').length],...Object.entries(CATS).map(([k,t])=>[t,res.filter(r=>r.cat===k).length]),[],
+ ['Tổng cộng','Thuế','MISA','Chênh lệch'],...[['pre','Tiền hàng'],['vat','Tiền thuế'],['total','Tổng tiền']].map(([k,t])=>[t,s(A,k),s(B,k),s(A,k)-s(B,k)])];
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);let book=null,saver=null;
+const tab=n=>[1,2].forEach(i=>{$('p'+i).hidden=i!==n;$('t'+i).className=i===n?'on':''});
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+window.claude?.use('downloads').then(d=>saver=d);
+const data={};const NAMES={a:'Dữ liệu Thuế',b:'Dữ liệu MISA'};
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;if(c)e.className=c;return e};
+const fmt=v=>typeof v==='number'?v.toLocaleString('vi-VN'):v;
+const reset=()=>{book=null;$('out').textContent='';$('dl').disabled=true;$('run').disabled=!(data.a&&data.b)};
+async function load(id,f){
+ if(!f)return;const z=$('z'+id),info=z.querySelector('span');
+ delete data[id];reset();z.className='drop';info.textContent='Đang đọc…';
+ const ticket=z.ticket=(z.ticket||0)+1;
+ try{const r=parse(XLSX.read(await f.arrayBuffer()),NAMES[id]);if(ticket!==z.ticket)return;data[id]=r;z.classList.add('ok');
+  info.textContent='✓ '+f.name+' · '+r.list.length+' hoá đơn · tiêu đề ở dòng '+r.header}
+ catch(e){if(ticket!==z.ticket)return;z.classList.add('err');info.textContent=f.name+': '+e.message}
+ reset();
+}
+['dragover','drop'].forEach(n=>window.addEventListener(n,e=>e.preventDefault()));
+['a','b'].forEach(id=>{const z=$('z'+id),input=$('f'+id);
+ input.onchange=()=>{load(id,input.files[0]);input.value=''};
+ z.ondragover=()=>z.classList.add('over');z.ondragleave=()=>z.classList.remove('over');
+ z.ondrop=e=>{e.preventDefault();z.classList.remove('over');load(id,e.dataTransfer.files[0])};
+});
+$('tol').oninput=reset;
+function render(res){
+ const chips=el('div',undefined,'chips'),box=el('div',undefined,'card');
+ const ok=res.filter(r=>r.cat==='ok').length;
+ $('out').append(el('p','Khớp: '+ok+' hoá đơn. Cần kiểm tra: '+(res.length-ok)+'.'),chips,box);
+ const show=(cat,btn)=>{[...chips.children].forEach(b=>b.className=b===btn?'on':'');
+  const rows=view(res,cat),w=el('div',undefined,'wrap'),t=el('table');
+  rows.forEach((r,i)=>{const tr=el('tr');r.forEach(v=>tr.append(el(i?'td':'th',fmt(v),typeof v==='number'?'n':'')));t.append(tr)});
+  w.append(t);box.textContent='';box.append(w)};
+ for(const [cat,title] of Object.entries(CATS)){
+  const n=res.filter(r=>r.cat===cat).length,b=el('button');b.append(el('b',n),title);b.disabled=!n;b.onclick=()=>show(cat,b);chips.append(b)}
+ const first=[...chips.children].find(b=>!b.disabled);if(first)first.click();else box.textContent='Tất cả hoá đơn đều khớp.';
+}
+const sheet=aoa=>{const ws=XLSX.utils.aoa_to_sheet(aoa);
+ ws['!cols']=aoa[0].map((h,i)=>({wch:h==='Người bán'?45:h==='Nhóm'?24:16}));
+ for(const k in ws)if(ws[k].t==='n')ws[k].z='#,##0';return ws};
+$('run').onclick=()=>{
+ reset();
+ try{
+  const res=compare(data.a.list,data.b.list,Math.max(0,+$('tol').value||0));
+  book=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,sheet(summary(res,data.a,data.b)),'Tong hop');
+  for(const [cat,title] of Object.entries(CATS)){const rows=view(res,cat);if(rows.length<2)continue;
+   const ws=sheet(rows);ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(book,ws,title.replace(/\//g,'-'))}
+  render(res);$('dl').disabled=false;$('msg').className='mut';$('msg').textContent='Đã so sánh xong.';
+ }catch(e){$('msg').className='bad';$('msg').textContent=e.message}
+};
+$('dl').onclick=async()=>{
+ const filename='ket-qua-doi-chieu.xlsx';
+ try{if(saver)await saver.save({filename,data:new Blob([XLSX.write(book,{type:'array',bookType:'xlsx'})])});else XLSX.writeFile(book,filename)}
+ catch(e){$('msg').textContent='Chưa lưu được file: '+e.message}
+};
+</script></body></html>
