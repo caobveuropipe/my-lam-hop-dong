@@ -25,8 +25,8 @@ button:disabled{opacity:.55;cursor:wait}
 .list button{padding:0 8px;font-size:16px;line-height:1.4}
 .warn{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--wb);color:var(--wt);font-size:14px;white-space:pre-wrap}
 .tabs{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--bd);height:52px}
-.tabs-in{max-width:1100px;height:100%;margin:0 auto;padding:0 16px;display:flex;align-items:center;gap:8px}
-.tab{padding:8px 14px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--mut);font-weight:600;cursor:pointer}
+.tabs-in{max-width:1100px;height:100%;margin:0 auto;padding:0 16px;display:flex;align-items:center;gap:8px;overflow-x:auto;white-space:nowrap}
+.tab{flex:0 0 auto;padding:8px 14px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--mut);font-weight:600;cursor:pointer}
 .tab:hover{color:var(--tx);background:var(--bg)}
 .tab.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
 .tab-frame-wrap{width:100%;height:calc(100vh - 52px);height:calc(100dvh - 52px);display:flex;flex-direction:column;background:var(--inv-bg)}

@@ -1,0 +1,112 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gộp file hóa đơn</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f5;--card:#fff;--tx:#1d2521;--ac:#17734a;--bd:#cfd6d1}
+@media(prefers-color-scheme:dark){:root{--bg:#141816;--card:#1d2320;--tx:#e8ede9;--ac:#3fae7c;--bd:#38423d}}
+body{font:15px/1.5 system-ui,Arial;background:var(--bg);color:var(--tx);max-width:760px;margin:auto;padding:24px 16px}
+#d{display:block;border:2px dashed var(--ac);background:var(--card);border-radius:12px;padding:40px;text-align:center;cursor:pointer}#d.on{outline:3px solid var(--ac)}
+button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 18px;font:inherit;cursor:pointer;margin:8px 8px 8px 0}button:disabled{opacity:.4}
+li,#s{margin:6px 0}#s{white-space:pre-line}input[type=file]{display:none}
+</style>
+<h2>Gộp file danh sách hóa đơn</h2>
+<label id="d">Kéo thả các file Excel vào đây, hoặc bấm để chọn<input id="f" type="file" multiple accept=".xlsx,.xls,.csv"></label>
+<ul id="l"></ul>
+<label><input type="checkbox" id="dd" checked> Bỏ hóa đơn trùng (cùng MST bán, mẫu số, ký hiệu, số hóa đơn)</label><br>
+<button id="go" disabled>Gộp và tải Excel</button><button id="rs">Làm lại</button>
+<div id="s"></div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>if(typeof XLSX==='undefined'&&self!==top&&parent.XLSX)window.XLSX=parent.XLSX;</script>
+<script id="app">
+const norm=s=>String(s??'').toLowerCase().replace(/đ/g,'d').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+// Các cách viết tiêu đề được coi là cùng một cột. Thêm vào đây nếu gặp tên mới.
+const ALIAS=[
+['stt','so thu tu'],
+['ky hieu mau so','mau so','ky hieu mau hoa don','mau so hoa don'],
+['ky hieu hoa don','ky hieu'],
+['so hoa don','so hd'],
+['ngay lap','ngay hoa don','ngay lap hoa don','ngay hd'],
+['mst nguoi ban mst nguoi xuat hang','mst nguoi ban','ma so thue nguoi ban'],
+['ten nguoi ban ten nguoi xuat hang','ten nguoi ban','don vi ban'],
+['mst nguoi mua mst nguoi nhan hang','mst nguoi mua','ma so thue nguoi mua'],
+['ten nguoi mua ten nguoi nhan hang','ten nguoi mua','don vi mua'],
+['tong tien chua thue','tien chua thue','thanh tien chua thue'],
+['tong tien thue','tien thue','tien thue gtgt'],
+['tong tien thanh toan','tong thanh toan','tong cong tien thanh toan']];
+const keyOf=h=>{const n=norm(h),a=ALIAS.find(a=>a.includes(n));return a?a[0]:n};
+const isMoney=k=>k.startsWith('tong tien')&&k!=='tong tien te';
+function num(v){if(typeof v!=='string')return v;let t=v.replace(/\s/g,'');if(!t)return null;
+ if(/^-?\d{1,3}([.,]\d{3})+$/.test(t))t=t.replace(/[.,]/g,'');else t=t.replace(',','.');return isNaN(t)?v:+t}
+function date(v){const m=typeof v==='string'&&v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+ return m?(Date.UTC(+m[3],m[2]-1,+m[1])-Date.UTC(1899,11,30))/864e5:v}
+// Hai bố cục chuẩn, dùng khi nhiều loại hóa đơn bị dán chung dưới một dòng tiêu đề.
+const HEAD='STT|Ký hiệu mẫu số|Ký hiệu hóa đơn|Số hóa đơn|Ngày lập|MST người bán/MST người xuất hàng|Tên người bán/Tên người xuất hàng|';
+const BUY='MST người mua/MST người nhận hàng|Tên người mua/Tên người nhận hàng|';
+const STD=(HEAD+BUY+'Địa chỉ người mua|Tổng tiền chưa thuế|Tổng tiền thuế|Tổng tiền chiết khấu thương mại|Tổng tiền phí|Tổng tiền thanh toán|Đơn vị tiền tệ|Tỷ giá|Trạng thái hóa đơn|Kết quả kiểm tra hóa đơn').split('|');
+const MTT=(HEAD+'Địa chỉ người bán|'+BUY+'Căn cước công dân|Tổng tiền chưa thuế|Tổng tiền thuế|Tổng tiền chiết khấu thương mại|Tổng tiền thanh toán|Trạng thái hóa đơn|Kết quả kiểm tra hóa đơn').split('|');
+const layout=h=>{const used={},m=[];h.forEach((t,i)=>{if(!norm(t))return;let k=keyOf(t);used[k]=(used[k]||0)+1;if(used[k]>1)k+=' #'+used[k];m.push([i,k,String(t).trim()])});return m};
+// Chấm điểm: giá trị trong từng ô có đúng kiểu của cột đó không.
+function score(r,m){let p=0;for(const [i,k] of m){const v=r[i];if(v==null||v==='')continue;const t=String(v).trim();
+ if(k.startsWith('mst '))p+=/^(\d{10}(-?\d{3})?|\d{12})$/.test(t)?3:-3;
+ else if(isMoney(k))p+=typeof num(v)==='number'?1:-2;
+ else if(k==='trang thai hoa don')p+=norm(t).startsWith('hoa don')?3:-3;
+ else if(k.startsWith('ket qua'))p+=/nhan|cap ma|kiem tra/.test(norm(t))?3:-3}
+ return p}
+function merge(XLSX,files,dedupe){
+ const cols=[],rows=[],seen=new Set(),log=[];let dup=0,moved=0;const odd=[];
+ for(const {name,data} of files){
+  const wb=XLSX.read(data,{type:'array'});let count=0,found=false;
+  for(const sn of wb.SheetNames){
+   const a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
+   const hi=a.slice(0,30).findIndex(r=>r.map(keyOf).filter(k=>ALIAS.some(x=>x[0]===k)).length>=3);
+   if(hi<0)continue;found=true;
+   const own=layout(a[hi]),done=new Set();
+   const register=m=>{if(done.has(m))return;done.add(m);let prev=null;
+    for(const [,k,h] of m){let c=cols.find(c=>c.k===k);if(!c){c={k,h};cols.splice(prev?cols.indexOf(prev)+1:cols.length,0,c)}prev=c}};
+   register(own);const alts=[layout(STD),layout(MTT)];
+   for(const r of a.slice(hi+1)){
+    let map=own,best=score(r,own);
+    for(const m of alts){const p=score(r,m);if(p>best+3){map=m;best=p}}
+    const o={};for(const [i,k] of map){let v=r[i];if(v===''||v==null)continue;
+     o[k]=isMoney(k)||k==='ty gia'?num(v):k==='ngay lap'?date(v):v}
+    if(Object.keys(o).filter(k=>k!=='stt').length<3||!(o['so hoa don']||o['ngay lap']))continue;
+    if(o['so hoa don']==='Số hóa đơn')continue;
+    const id=['mst nguoi ban mst nguoi xuat hang','ky hieu mau so','ky hieu hoa don','so hoa don'].map(k=>norm(o[k]));
+    if(dedupe&&id[0]&&id[3]){const s=id.join('|');if(seen.has(s)){dup++;continue}seen.add(s)}
+    if(map!==own){register(map);moved++}
+    const g=k=>+o[k]||0;
+    if(o['tong tien chua thue']!=null&&Math.abs(g('tong tien chua thue')+g('tong tien thue')+g('tong tien phi')-g('tong tien thanh toan'))>10)odd.push(o);
+    o._src=name;rows.push(o);count++}
+  }
+  log.push(found?`${name}: ${count} hóa đơn`:`⚠ ${name}: không tìm thấy dòng tiêu đề, file này chưa được gộp`);
+ }
+ cols.push({k:'_src',h:'Nguồn file'});
+ rows.forEach((r,i)=>r.stt=i+1);
+ const aoa=[cols.map(c=>c.h),...rows.map(r=>cols.map(c=>r[c.k]??null))];
+ const ws=XLSX.utils.aoa_to_sheet(aoa),n=rows.length;
+ cols.forEach((c,j)=>{const L=XLSX.utils.encode_col(j);
+  for(let i=2;i<=n+1;i++){const x=ws[L+i];if(!x)continue;if(isMoney(c.k))x.z='#,##0';if(c.k==='ngay lap'&&x.t==='n')x.z='dd/mm/yyyy'}
+  if(isMoney(c.k)&&n)ws[L+(n+2)]={t:'n',f:`SUM(${L}2:${L}${n+1})`,v:rows.reduce((s,r)=>s+(+r[c.k]||0),0),z:'#,##0'}});
+ ws.A1&&n&&(ws['A'+(n+2)]={t:'s',v:'Tổng'});
+ const end=XLSX.utils.encode_col(cols.length-1);
+ ws['!ref']=`A1:${end}${n+2}`;ws['!autofilter']={ref:`A1:${end}${n+1}`};
+ ws['!cols']=cols.map(c=>({wch:c.k==='stt'?6:/ten |dia chi|ket qua|_src/.test(c.k)?45:18}));
+ const out=XLSX.utils.book_new();XLSX.utils.book_append_sheet(out,ws,'Tổng hợp');
+ if(moved)log.push(`Đã tự chỉnh ${moved} dòng bị lệch bố cục cột.`);
+ if(odd.length)log.push(`Cần kiểm tra ${odd.length} hóa đơn có tiền hàng + thuế + phí khác tổng thanh toán, STT: ${odd.map(o=>o.stt).join(', ')}`);
+ return {out,log,n,dup};
+}
+if(typeof document!=='undefined'){
+ const $=id=>document.getElementById(id);let files=[];
+ const draw=()=>{$('l').replaceChildren(...files.map(f=>Object.assign(document.createElement('li'),{textContent:f.name})));$('go').disabled=!files.length;$('s').textContent=''};
+ const add=list=>{for(const f of list)if(!files.some(g=>g.name===f.name&&g.size===f.size))files.push(f);draw()};
+ $('f').onchange=e=>{add(e.target.files);e.target.value=''};
+ for(const t of ['dragover','drop','dragleave'])addEventListener(t,e=>{e.preventDefault();$('d').classList.toggle('on',t==='dragover');if(t==='drop')add(e.dataTransfer.files)});
+ $('rs').onclick=()=>{files=[];draw()};
+ $('go').onclick=async()=>{try{
+  const data=await Promise.all(files.map(async f=>({name:f.name,data:new Uint8Array(await f.arrayBuffer())})));
+  const r=merge(XLSX,data,$('dd').checked);
+  if(!r.n){$('s').textContent=r.log.join('\n')+'\nKhông có dữ liệu để gộp.';return}
+  XLSX.writeFile(r.out,'Tong_hop_hoa_don.xlsx');
+  $('s').textContent=r.log.join('\n')+`\nĐã gộp ${r.n} hóa đơn, bỏ ${r.dup} dòng trùng.`;
+ }catch(e){$('s').textContent='Lỗi: '+e.message}};
+}
+</script></html>

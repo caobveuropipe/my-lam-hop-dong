@@ -170,15 +170,25 @@
   }
   function setMainTab(name, syncHash) {
     var isInvoice = name === 'invoice';
-    $('panelContract').hidden = isInvoice;
+    var isMerge = name === 'merge';
+    var isContract = !isInvoice && !isMerge;
+    $('panelContract').hidden = !isContract;
     $('panelInvoice').hidden = !isInvoice;
-    $('tabBtnContract').classList.toggle('on', !isInvoice);
+    $('panelMerge').hidden = !isMerge;
+    $('tabBtnContract').classList.toggle('on', isContract);
     $('tabBtnInvoice').classList.toggle('on', isInvoice);
-    $('tabBtnContract').setAttribute('aria-selected', String(!isInvoice));
+    $('tabBtnMerge').classList.toggle('on', isMerge);
+    $('tabBtnContract').setAttribute('aria-selected', String(isContract));
     $('tabBtnInvoice').setAttribute('aria-selected', String(isInvoice));
-    document.body.classList.toggle('frame-mode', isInvoice);
+    $('tabBtnMerge').setAttribute('aria-selected', String(isMerge));
+    document.body.classList.toggle('frame-mode', isInvoice || isMerge);
     if (isInvoice) {
       setInvoiceSubTab(currentInvoiceSubTab, syncHash);
+    } else if (isMerge) {
+      document.title = 'Gộp file hóa đơn';
+      if (syncHash && window.location.hash !== '#gop-file-excel') {
+        history.replaceState(null, '', '#gop-file-excel');
+      }
     } else {
       document.title = 'Tạo hợp đồng dịch vụ – AFT Long Tín';
       if (syncHash && window.location.hash !== '#lam-hop-dong') {
@@ -194,12 +204,15 @@
     } else if (h === '#check-hoa-don' || h === '#check-hoa-don-mua-vao') {
       currentInvoiceSubTab = 'purchase';
       setMainTab('invoice', false);
+    } else if (h === '#gop-file-excel') {
+      setMainTab('merge', false);
     } else {
       setMainTab('contract', false);
     }
   }
   $('tabBtnContract').onclick = function () { setMainTab('contract', true); };
   $('tabBtnInvoice').onclick = function () { setMainTab('invoice', true); };
+  $('tabBtnMerge').onclick = function () { setMainTab('merge', true); };
   $('subTabPurchase').onclick = function () { setInvoiceSubTab('purchase', true); };
   $('subTabSales').onclick = function () { setInvoiceSubTab('sales', true); };
   window.addEventListener('hashchange', syncFromHash);

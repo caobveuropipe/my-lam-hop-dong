@@ -12,6 +12,7 @@
   <div class="tabs-in">
     <button type="button" class="tab on" id="tabBtnContract" role="tab" aria-selected="true" aria-controls="panelContract">Làm hợp đồng</button>
     <button type="button" class="tab" id="tabBtnInvoice" role="tab" aria-selected="false" aria-controls="panelInvoice">Check hoá đơn</button>
+    <button type="button" class="tab" id="tabBtnMerge" role="tab" aria-selected="false" aria-controls="panelMerge">Gộp file Excel</button>
   </div>
 </nav>
 <section id="panelContract" role="tabpanel" aria-labelledby="tabBtnContract">
@@ -76,6 +77,11 @@
   <div class="tab-frames">
     <iframe id="invoiceFrame" class="tab-frame" src="check-hoa-don.html" title="Đối chiếu hoá đơn mua vào"></iframe>
     <iframe id="invoiceSalesFrame" class="tab-frame" src="check-hoa-don-ban-ra.html" title="Đối chiếu hoá đơn bán ra" hidden></iframe>
+  </div>
+</section>
+<section id="panelMerge" class="tab-frame-wrap" role="tabpanel" aria-labelledby="tabBtnMerge" hidden>
+  <div class="tab-frames">
+    <iframe id="mergeFrame" class="tab-frame" src="gop-file-excel.html" title="Gộp file Excel"></iframe>
   </div>
 </section>
 
