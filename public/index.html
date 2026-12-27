@@ -3,18 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tạo hợp đồng dịch vụ – AFT Long Tín</title>
+<title>Phần mềm của Cún iu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%231f5fbf'/><text x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='Arial'>H</text></svg>">
+<link rel="icon" type="image/png" href="logo.png">
 </head>
 <body>
-<nav class="tabs" role="tablist" aria-label="Chức năng">
+<header class="tabs">
   <div class="tabs-in">
-    <button type="button" class="tab on" id="tabBtnContract" role="tab" aria-selected="true" aria-controls="panelContract">Làm hợp đồng</button>
-    <button type="button" class="tab" id="tabBtnInvoice" role="tab" aria-selected="false" aria-controls="panelInvoice">Check hoá đơn</button>
-    <button type="button" class="tab" id="tabBtnMerge" role="tab" aria-selected="false" aria-controls="panelMerge">Gộp file Excel</button>
+    <div class="brand">
+      <img class="brand-logo" src="logo.png" alt="Logo Cún iu">
+      <span class="brand-title">Phần mềm của Cún iu<svg class="brand-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span>
+    </div>
+    <nav class="tab-list" role="tablist" aria-label="Chức năng">
+      <button type="button" class="tab on" id="tabBtnContract" role="tab" aria-selected="true" aria-controls="panelContract">Làm hợp đồng</button>
+      <button type="button" class="tab" id="tabBtnInvoice" role="tab" aria-selected="false" aria-controls="panelInvoice">Check hoá đơn</button>
+      <button type="button" class="tab" id="tabBtnMerge" role="tab" aria-selected="false" aria-controls="panelMerge">Gộp file Excel</button>
+    </nav>
   </div>
-</nav>
+</header>
 <section id="panelContract" role="tabpanel" aria-labelledby="tabBtnContract">
 <div class="w">
   <h1>Tạo hợp đồng dịch vụ</h1>

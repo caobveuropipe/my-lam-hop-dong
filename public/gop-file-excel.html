@@ -32,6 +32,20 @@ const ALIAS=[
 ['tong tien thue','tien thue','tien thue gtgt'],
 ['tong tien thanh toan','tong thanh toan','tong cong tien thanh toan']];
 const keyOf=h=>{const n=norm(h),a=ALIAS.find(a=>a.includes(n));return a?a[0]:n};
+// Các cột tự động ẩn khi xuất Excel (chỉ ẩn, vẫn giữ nguyên dữ liệu và công thức).
+const HIDDEN_COLS=new Set([
+'Ngày người bán ký số','Chữ ký số','Ngày CQT ký số','Ngày CQT nhận',
+'Ký hiệu mẫu số',
+'Tổng tiền chiết khấu thương mại','Tổng tiền phí',
+'Đơn vị tiền tệ','Tỷ giá',
+'Hóa đơn liên quan','Thông tin liên quan',
+'Link tra cứu','Mã tra cứu',
+'MST người mua/MST người nhận hàng','Tên người mua/Tên người nhận hàng','Địa chỉ người mua',
+'Ghi chú','Ghi chú XML','Tag','Loại chi phí',
+'Ngày người bán kí số','Chữ kí số','Ngày CQT kí số','Tỉ giá',
+'Tiền chiết khấu thương mại','Địa chỉ người mua/Địa chỉ người nhận hàng'
+].map(keyOf));
+const isHidden=c=>HIDDEN_COLS.has(c.k.replace(/ #\d+$/,''));
 const isMoney=k=>k.startsWith('tong tien')&&k!=='tong tien te';
 function num(v){if(typeof v!=='string')return v;let t=v.replace(/\s/g,'');if(!t)return null;
  if(/^-?\d{1,3}([.,]\d{3})+$/.test(t))t=t.replace(/[.,]/g,'');else t=t.replace(',','.');return isNaN(t)?v:+t}
@@ -88,11 +102,13 @@ function merge(XLSX,files,dedupe){
  ws.A1&&n&&(ws['A'+(n+2)]={t:'s',v:'Tổng'});
  const end=XLSX.utils.encode_col(cols.length-1);
  ws['!ref']=`A1:${end}${n+2}`;ws['!autofilter']={ref:`A1:${end}${n+1}`};
- ws['!cols']=cols.map(c=>({wch:c.k==='stt'?6:/ten |dia chi|ket qua|_src/.test(c.k)?45:18}));
+ let hidden=0;
+ ws['!cols']=cols.map(c=>{const col={wch:c.k==='stt'?6:/ten |dia chi|ket qua|_src/.test(c.k)?45:18};if(isHidden(c)){col.hidden=true;hidden++}return col});
  const out=XLSX.utils.book_new();XLSX.utils.book_append_sheet(out,ws,'Tổng hợp');
+ if(hidden)log.push(`Đã ẩn ${hidden} cột phụ trong file xuất (dữ liệu vẫn giữ nguyên).`);
  if(moved)log.push(`Đã tự chỉnh ${moved} dòng bị lệch bố cục cột.`);
  if(odd.length)log.push(`Cần kiểm tra ${odd.length} hóa đơn có tiền hàng + thuế + phí khác tổng thanh toán, STT: ${odd.map(o=>o.stt).join(', ')}`);
- return {out,log,n,dup};
+ return {out,log,n,dup,hidden};
 }
 if(typeof document!=='undefined'){
  const $=id=>document.getElementById(id);let files=[];

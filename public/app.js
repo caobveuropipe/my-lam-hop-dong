@@ -161,7 +161,7 @@
     $('subTabPurchase').setAttribute('aria-selected', String(!isSales));
     $('subTabSales').setAttribute('aria-selected', String(isSales));
     if (!$('panelInvoice').hidden) {
-      document.title = isSales ? 'Đối chiếu hoá đơn bán ra' : 'Đối chiếu hoá đơn mua vào';
+      document.title = isSales ? 'Phần mềm của Cún iu – Đối chiếu hoá đơn bán ra' : 'Phần mềm của Cún iu – Đối chiếu hoá đơn mua vào';
       if (syncHash) {
         var hash = isSales ? '#check-hoa-don-ban-ra' : '#check-hoa-don';
         if (window.location.hash !== hash) history.replaceState(null, '', hash);
@@ -185,12 +185,12 @@
     if (isInvoice) {
       setInvoiceSubTab(currentInvoiceSubTab, syncHash);
     } else if (isMerge) {
-      document.title = 'Gộp file hóa đơn';
+      document.title = 'Phần mềm của Cún iu – Gộp file Excel';
       if (syncHash && window.location.hash !== '#gop-file-excel') {
         history.replaceState(null, '', '#gop-file-excel');
       }
     } else {
-      document.title = 'Tạo hợp đồng dịch vụ – AFT Long Tín';
+      document.title = 'Phần mềm của Cún iu';
       if (syncHash && window.location.hash !== '#lam-hop-dong') {
         history.replaceState(null, '', '#lam-hop-dong');
       }
