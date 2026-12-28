@@ -55,6 +55,7 @@ th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-alig
 </section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="telemetry.js"></script>
 <script id="core">
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
 const PAT={so:[/^so (hoa don|hd)$/,/so hoa don/],ngay:[/^ngay (hoa don|hd|lap)$/,/^ngay lap/,/^ngay.*hoa don/],
@@ -145,7 +146,7 @@ async function load(id,f){
  const ticket=z.ticket=(z.ticket||0)+1;
  try{const r=parse(XLSX.read(await f.arrayBuffer()),NAMES[id]);if(ticket!==z.ticket)return;data[id]=r;z.classList.add('ok');
   info.textContent='✓ '+f.name+' · '+r.list.length+' hoá đơn · tiêu đề ở dòng '+r.header}
- catch(e){if(ticket!==z.ticket)return;z.classList.add('err');info.textContent=f.name+': '+e.message}
+ catch(e){if(ticket!==z.ticket)return;z.classList.add('err');info.textContent=f.name+': '+e.message;window.CunTelemetry&&window.CunTelemetry.track('hd_mua_vao','doc_file','error',NAMES[id]+': '+e.message)}
  reset();
 }
 ['dragover','drop'].forEach(n=>window.addEventListener(n,e=>e.preventDefault()));
@@ -172,6 +173,7 @@ const sheet=aoa=>{const ws=XLSX.utils.aoa_to_sheet(aoa);
  for(const k in ws)if(ws[k].t==='n')ws[k].z='#,##0';return ws};
 $('run').onclick=()=>{
  reset();
+ const t0=performance.now();
  try{
   const res=compare(data.a.list,data.b.list,Math.max(0,+$('tol').value||0));
   book=XLSX.utils.book_new();
@@ -179,11 +181,13 @@ $('run').onclick=()=>{
   for(const [cat,title] of Object.entries(CATS)){const rows=view(res,cat);if(rows.length<2)continue;
    const ws=sheet(rows);ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(book,ws,title.replace(/\//g,'-'))}
   render(res);$('dl').disabled=false;$('msg').className='mut';$('msg').textContent='Đã so sánh xong.';
- }catch(e){$('msg').className='bad';$('msg').textContent=e.message}
+  const diffCount=res.length-res.filter(r=>r.cat==='ok').length;
+  window.CunTelemetry&&window.CunTelemetry.track('hd_mua_vao','so_sanh','ok','Thuế '+data.a.list.length+' / MISA '+data.b.list.length+' HĐ, lệch '+diffCount,performance.now()-t0);
+ }catch(e){$('msg').className='bad';$('msg').textContent=e.message;window.CunTelemetry&&window.CunTelemetry.track('hd_mua_vao','so_sanh','error',e.message,performance.now()-t0)}
 };
 $('dl').onclick=async()=>{
  const filename='ket-qua-doi-chieu.xlsx';
- try{if(saver)await saver.save({filename,data:new Blob([XLSX.write(book,{type:'array',bookType:'xlsx'})])});else XLSX.writeFile(book,filename)}
- catch(e){$('msg').textContent='Chưa lưu được file: '+e.message}
+ try{if(saver)await saver.save({filename,data:new Blob([XLSX.write(book,{type:'array',bookType:'xlsx'})])});else XLSX.writeFile(book,filename);window.CunTelemetry&&window.CunTelemetry.track('hd_mua_vao','xuat_excel','ok','Xuất Excel đối chiếu mua vào')}
+ catch(e){$('msg').textContent='Chưa lưu được file: '+e.message;window.CunTelemetry&&window.CunTelemetry.track('hd_mua_vao','xuat_excel','error',e.message)}
 };
 </script></body></html>

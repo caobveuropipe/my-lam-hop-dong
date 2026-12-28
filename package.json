@@ -7,7 +7,7 @@
     "node": "22.x"
   },
   "scripts": {
-    "test": "node test/extract.test.js"
+    "test": "node test/extract.test.js && node test/auth-log-quota.test.js"
   },
   "devDependencies": {
     "jszip": "^3.10.1"

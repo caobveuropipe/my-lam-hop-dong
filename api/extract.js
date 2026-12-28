@@ -1,11 +1,19 @@
 // Vercel Serverless Function: nhận file/văn bản/link -> Gemini -> JSON các trường hợp đồng.
 // Khóa API chỉ nằm ở biến môi trường của Vercel, không bao giờ lộ ra trình duyệt.
 
+const { isAuthEnabled, getSession } = require('./_lib/session');
+const {
+  sendSheetLog,
+  checkAndConsumeGeminiQuota,
+  markLocalQuotaExhausted,
+} = require('./_lib/sheets');
+
 const DEFAULT_MODEL = 'gemini-flash-latest';
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const FALLBACK_STATUSES = new Set([404, 429, 503]);
 const ALLOWED_MIME = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp']);
 const MAX_TEXT = 150000; // ký tự cho mỗi nguồn văn bản
+const MAX_TOTAL_TEXT = 250000; // tổng ký tự văn bản + link cho mỗi lượt đọc AI
 
 const STR = { type: 'STRING' };
 const SCHEMA = {
@@ -56,6 +64,17 @@ async function fetchGoogleDoc(link) {
   return (await r.text()).slice(0, MAX_TEXT);
 }
 
+function isFreeTierFlashModel(name) {
+  const n = String(name || '').trim();
+  if (n === 'gemini-flash-latest' || n === 'gemini-flash-lite-latest') return true;
+  return /^gemini-\d+(?:\.\d+)?-flash(?:-lite)?$/.test(n);
+}
+
+function isDisallowedPaidModel(name) {
+  const n = String(name || '').trim().toLowerCase();
+  return /(^|-)pro(\b|-)/.test(n) || /(^|-)ultra(\b|-)/.test(n);
+}
+
 function pickFlashModel(models, exclude) {
   const skip = exclude instanceof Set ? exclude : new Set(exclude ? [exclude] : []);
   const names = (models || [])
@@ -74,7 +93,8 @@ function pickFlashModel(models, exclude) {
       if (diff) return diff;
       return Number(a.endsWith('-lite')) - Number(b.endsWith('-lite'));
     });
-  return stableFlash[0] || names.find(n => n.startsWith('gemini-') && !/(tts|image|transcribe|computer-use|robotics|preview)/.test(n)) || null;
+  // Chỉ trả về model Flash/Flash-Lite để không bao giờ tự rơi sang model trả phí (Pro/Ultra)
+  return stableFlash[0] || null;
 }
 
 async function callGemini(model, key, parts) {
@@ -111,59 +131,163 @@ function clean(raw) {
 async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Chỉ hỗ trợ POST' });
 
+  const session = getSession(req);
   const code = process.env.ACCESS_CODE;
-  if (code && req.headers['x-access-code'] !== code) {
+  const hasValidCode = Boolean(code && req.headers['x-access-code'] === code);
+  if (isAuthEnabled()) {
+    if (!session && !hasValidCode) {
+      return res.status(401).json({ error: 'Vui lòng đăng nhập bằng Google để sử dụng chức năng đọc AI.' });
+    }
+  } else if (code && !hasValidCode) {
     return res.status(401).json({ error: 'Sai hoặc thiếu mã truy cập.' });
   }
+
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return res.status(500).json({ error: 'Máy chủ chưa cấu hình GEMINI_API_KEY.' });
 
+  const startedAt = Date.now();
+  const clientId = String(req.headers['x-client-id'] || '').trim().slice(0, 64);
+  const logEmail = session ? session.email : (hasValidCode ? 'access-code' : 'khach');
+  const logName = session ? session.name : (hasValidCode ? 'Mã truy cập' : 'Khách');
+
   try {
+    const model = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
+    if (process.env.GEMINI_FREE_ONLY !== 'false' && isDisallowedPaidModel(model)) {
+      throw new Error('Đã khóa ở gói miễn phí (chỉ cho phép model Flash/Flash-Lite).');
+    }
+
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const parts = [{ text: PROMPT }];
     let n = 0;
+    let fileCount = 0;
+    let textCount = 0;
+    let linkCount = 0;
+    let totalTextLen = 0;
 
     for (const f of body.files || []) {
       if (!ALLOWED_MIME.has(f.mimeType)) throw new Error('Định dạng không hỗ trợ: ' + f.name);
       parts.push({ text: `--- File: ${f.name} ---` });
       parts.push({ inlineData: { mimeType: f.mimeType, data: f.data } });
       n++;
+      fileCount++;
     }
     for (const t of body.texts || []) {
-      parts.push({ text: `--- Nội dung file: ${t.name} ---\n${String(t.text || '').slice(0, MAX_TEXT)}` });
+      const remaining = Math.max(0, MAX_TOTAL_TEXT - totalTextLen);
+      if (!remaining) break;
+      const slice = String(t.text || '').slice(0, Math.min(MAX_TEXT, remaining));
+      totalTextLen += slice.length;
+      parts.push({ text: `--- Nội dung file: ${t.name} ---\n${slice}` });
       n++;
+      textCount++;
     }
     for (const link of body.links || []) {
       const text = await fetchGoogleDoc(link);
-      parts.push({ text: `--- Nội dung link Google: ${link} ---\n${text}` });
+      const remaining = Math.max(0, MAX_TOTAL_TEXT - totalTextLen);
+      const slice = text.slice(0, remaining);
+      totalTextLen += slice.length;
+      parts.push({ text: `--- Nội dung link Google: ${link} ---\n${slice}` });
       n++;
+      linkCount++;
     }
     if (!n) throw new Error('Chưa có tài liệu nào để đọc.');
 
-    const model = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim() || DEFAULT_MODEL;
+    // Khóa hạn mức tier free trước khi gọi Gemini
+    const quota = await checkAndConsumeGeminiQuota({ email: logEmail });
+    if (!quota.allowed) {
+      await sendSheetLog({
+        email: logEmail,
+        name: logName,
+        feature: 'hop_dong',
+        action: 'doc_ai',
+        status: 'error',
+        detail: 'Chặn hạn mức: ' + quota.message,
+        durationMs: Date.now() - startedAt,
+        clientId,
+      });
+      return res.status(quota.statusCode || 429).json({
+        error: quota.message,
+        quota: {
+          globalUsed: quota.globalUsed,
+          globalLimit: quota.globalLimit,
+          userUsed: quota.userUsed,
+          userLimit: quota.userLimit,
+        },
+      });
+    }
+
     const tried = new Set([model]);
+    let usedModel = model;
     let { r, j } = await callGemini(model, key, parts);
     if (FALLBACK_STATUSES.has(r.status) && !tried.has('gemini-flash-lite-latest')) {
       tried.add('gemini-flash-lite-latest');
+      usedModel = 'gemini-flash-lite-latest';
       ({ r, j } = await callGemini('gemini-flash-lite-latest', key, parts));
     }
-    if (FALLBACK_STATUSES.has(r.status)) {
+    // Chỉ dò thêm model khi gặp 404/503; không retry lần 3 khi 429 để tránh dồn request vào tier free
+    if (r.status === 404 || r.status === 503) {
       const listResp = await fetch(GEMINI_BASE, { headers: { 'x-goog-api-key': key } });
       if (listResp.ok) {
         const list = await listResp.json();
         const next = pickFlashModel(list.models, tried);
         if (next) {
           tried.add(next);
+          usedModel = next;
           ({ r, j } = await callGemini(next, key, parts));
         }
       }
     }
+    if (r.status === 429) {
+      markLocalQuotaExhausted();
+      const msg = 'Gemini đã chạm giới hạn gói miễn phí (429). Vui lòng thử lại sau hoặc chờ qua ngày mới.';
+      await sendSheetLog({
+        email: logEmail,
+        name: logName,
+        feature: 'hop_dong',
+        action: 'doc_ai',
+        status: 'error',
+        detail: msg + ` (model ${usedModel})`,
+        durationMs: Date.now() - startedAt,
+        clientId,
+      });
+      return res.status(429).json({ error: msg });
+    }
     if (!r.ok) throw new Error('Gemini báo lỗi: ' + (j.error && j.error.message || r.status));
     const text = ((j.candidates || [])[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
     if (!text) throw new Error('Gemini không trả về nội dung (có thể bị chặn bởi bộ lọc an toàn).');
-    return res.status(200).json({ data: clean(JSON.parse(text)) });
+
+    const cleaned = clean(JSON.parse(text));
+    await sendSheetLog({
+      email: logEmail,
+      name: logName,
+      feature: 'hop_dong',
+      action: 'doc_ai',
+      status: 'ok',
+      detail: `${n} tài liệu (${fileCount} file, ${textCount} văn bản, ${linkCount} link) · model ${usedModel} · lượt ${quota.globalUsed}/${quota.globalLimit}`,
+      durationMs: Date.now() - startedAt,
+      clientId,
+    });
+    return res.status(200).json({
+      data: cleaned,
+      quota: {
+        globalUsed: quota.globalUsed,
+        globalLimit: quota.globalLimit,
+        userUsed: quota.userUsed,
+        userLimit: quota.userLimit,
+      },
+    });
   } catch (e) {
-    return res.status(400).json({ error: e.message || String(e) });
+    const errMsg = e.message || String(e);
+    await sendSheetLog({
+      email: logEmail,
+      name: logName,
+      feature: 'hop_dong',
+      action: 'doc_ai',
+      status: 'error',
+      detail: errMsg,
+      durationMs: Date.now() - startedAt,
+      clientId,
+    });
+    return res.status(400).json({ error: errMsg });
   }
 }
 
@@ -171,3 +295,4 @@ module.exports = handler;
 module.exports.googleExportUrl = googleExportUrl;
 module.exports.pickFlashModel = pickFlashModel;
 module.exports.clean = clean;
+module.exports.isFreeTierFlashModel = isFreeTierFlashModel;

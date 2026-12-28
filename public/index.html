@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" type="image/png" href="logo.png">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <header class="tabs">
@@ -22,8 +23,22 @@
       <button type="button" class="tab" id="tabBtnInvoice" role="tab" aria-selected="false" aria-controls="panelInvoice">Check hoá đơn</button>
       <button type="button" class="tab" id="tabBtnMerge" role="tab" aria-selected="false" aria-controls="panelMerge">Gộp file Excel</button>
     </nav>
+    <div id="userBar" class="user-bar" hidden>
+      <img id="userAvatar" class="user-avatar" alt="" referrerpolicy="no-referrer" hidden>
+      <span id="userName" class="user-name"></span>
+      <button type="button" id="logoutBtn" class="user-logout">Đăng xuất</button>
+    </div>
   </div>
 </header>
+<div id="authOverlay" class="auth-overlay" hidden>
+  <div class="auth-card">
+    <img class="auth-logo" src="logo.png" alt="Logo Cún iu">
+    <h2>Đăng nhập để sử dụng</h2>
+    <p class="s">Đăng nhập bằng tài khoản Google 1 lần duy nhất (tự nhớ trong 90 ngày).</p>
+    <div id="googleBtnWrap" class="auth-btn-wrap"></div>
+    <p id="authMsg" class="h"></p>
+  </div>
+</div>
 <section id="panelContract" role="tabpanel" aria-labelledby="tabBtnContract">
 <div class="w">
   <h1>Tạo hợp đồng dịch vụ</h1>
@@ -39,10 +54,11 @@
     <ul id="list" class="list"></ul>
     <div class="f" style="margin-top:10px"><label>Hoặc dán link Google Docs / Google Sheets (phải chia sẻ "Bất kỳ ai có liên kết")</label>
       <input id="link" placeholder="https://docs.google.com/document/d/..."></div>
-    <div class="g" style="margin-top:10px">
+    <div class="g" id="codeWrap" style="margin-top:10px">
       <div class="f"><label>Mã truy cập (nếu quản trị viên có đặt)</label><input id="code" type="password" autocomplete="off"></div>
     </div>
     <div class="r"><button class="p" id="read">Đọc thông tin</button><span id="rmsg" class="h"></span></div>
+    <div id="quotaInfo" class="h" style="margin-top:6px" hidden></div>
     <div id="note" class="warn" hidden></div>
   </div>
 
@@ -97,6 +113,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="telemetry.js"></script>
 <script src="lib.js"></script>
 <script src="app.js"></script>
 </body>

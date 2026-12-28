@@ -15,6 +15,7 @@ li,#s{margin:6px 0}#s{white-space:pre-line}input[type=file]{display:none}
 <div id="s"></div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>if(typeof XLSX==='undefined'&&self!==top&&parent.XLSX)window.XLSX=parent.XLSX;</script>
+<script src="telemetry.js"></script>
 <script id="app">
 const norm=s=>String(s??'').toLowerCase().replace(/đ/g,'d').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 // Các cách viết tiêu đề được coi là cùng một cột. Thêm vào đây nếu gặp tên mới.
@@ -117,12 +118,13 @@ if(typeof document!=='undefined'){
  $('f').onchange=e=>{add(e.target.files);e.target.value=''};
  for(const t of ['dragover','drop','dragleave'])addEventListener(t,e=>{e.preventDefault();$('d').classList.toggle('on',t==='dragover');if(t==='drop')add(e.dataTransfer.files)});
  $('rs').onclick=()=>{files=[];draw()};
- $('go').onclick=async()=>{try{
+ $('go').onclick=async()=>{const t0=performance.now();try{
   const data=await Promise.all(files.map(async f=>({name:f.name,data:new Uint8Array(await f.arrayBuffer())})));
   const r=merge(XLSX,data,$('dd').checked);
-  if(!r.n){$('s').textContent=r.log.join('\n')+'\nKhông có dữ liệu để gộp.';return}
+  if(!r.n){$('s').textContent=r.log.join('\n')+'\nKhông có dữ liệu để gộp.';window.CunTelemetry&&window.CunTelemetry.track('gop_excel','gop_file','error','Không có dữ liệu để gộp ('+files.length+' file)',performance.now()-t0);return}
   XLSX.writeFile(r.out,'Tong_hop_hoa_don.xlsx');
   $('s').textContent=r.log.join('\n')+`\nĐã gộp ${r.n} hóa đơn, bỏ ${r.dup} dòng trùng.`;
- }catch(e){$('s').textContent='Lỗi: '+e.message}};
+  window.CunTelemetry&&window.CunTelemetry.track('gop_excel','gop_file','ok',files.length+' file -> '+r.n+' HĐ, bỏ '+r.dup+' trùng',performance.now()-t0);
+ }catch(e){$('s').textContent='Lỗi: '+e.message;window.CunTelemetry&&window.CunTelemetry.track('gop_excel','gop_file','error',e.message,performance.now()-t0)}};
 }
 </script></html>

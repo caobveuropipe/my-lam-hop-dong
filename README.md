@@ -32,6 +32,12 @@ test/extract.test.js                   Kiểm tra tự động (npm test)
 
 5. **Deployments → Redeploy** để biến môi trường có hiệu lực.
 
+### Theo dõi người dùng, lịch sử, lỗi & khóa hạn mức Gemini miễn phí
+
+Dự án đã tích hợp sẵn **Đăng nhập Google (nhớ 90 ngày)**, **lưu lịch sử & lỗi cả 4 chức năng vào Google Sheets**, và **khóa hạn mức Gemini tier free** (chỉ dùng Flash/Flash-Lite + giới hạn lượt/ngày toàn hệ thống & mỗi người + fail-closed).
+
+Xem hướng dẫn từng bước tại [HUONG_DAN_CAI_DAT.md](HUONG_DAN_CAI_DAT.md) (kèm script [scripts/google-apps-script.gs](scripts/google-apps-script.gs)).
+
 Chạy thử trên máy: `npm i -g vercel`, tạo file `.env` theo `.env.example`, rồi `vercel dev`.
 
 ## Giới hạn cần biết
