@@ -2,6 +2,7 @@ const { isAuthEnabled, getSession } = require('./_lib/session');
 const { sendSheetLog } = require('./_lib/sheets');
 
 const ALLOWED_FEATURES = new Set(['he_thong', 'hop_dong', 'hd_mua_vao', 'hd_ban_ra', 'gop_excel']);
+const IGNORED_ACTIONS = new Set(['vao_trang', 'chuyen_tab']);
 const MAX_BODY_BYTES = 16384;
 
 function isSameOrigin(req) {
@@ -43,6 +44,9 @@ async function handler(req, res) {
   const featureRaw = String(body.feature || 'he_thong').trim();
   const feature = ALLOWED_FEATURES.has(featureRaw) ? featureRaw : 'he_thong';
   const action = String(body.action || 'khac').trim().slice(0, 50) || 'khac';
+  if (IGNORED_ACTIONS.has(action)) {
+    return res.status(200).json({ ok: true, skipped: true });
+  }
   const status = body.status === 'error' ? 'error' : 'ok';
   const detail = String(body.detail || '').slice(0, 500);
   const durationMs = body.durationMs !== '' && body.durationMs != null && Number.isFinite(Number(body.durationMs))

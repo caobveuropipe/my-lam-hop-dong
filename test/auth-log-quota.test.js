@@ -211,6 +211,20 @@ function resetEnv() {
   assert.strictEqual(logged.entry.email, 'minh@gmail.com', 'phải dùng email từ cookie đã ký, không tin body');
   assert.strictEqual(logged.entry.feature, 'hd_mua_vao');
 
+  // Bỏ qua vao_trang và chuyen_tab (không ghi vào Google Sheet)
+  webhookCalls = [];
+  for (const ignored of ['vao_trang', 'chuyen_tab']) {
+    res = mockRes();
+    await logHandler({
+      method: 'POST',
+      headers: { cookie: cookieHeader, origin: 'https://app.vercel.app', host: 'app.vercel.app' },
+      body: { feature: 'he_thong', action: ignored, status: 'ok', detail: 'hop_dong' },
+    }, res);
+    assert.strictEqual(res.code, 200);
+    assert.strictEqual(res.body.skipped, true);
+  }
+  assert.strictEqual(webhookCalls.length, 0, 'không được ghi vao_trang hoặc chuyen_tab sang webhook');
+
   // Cross-origin rejected
   res = mockRes();
   await logHandler({

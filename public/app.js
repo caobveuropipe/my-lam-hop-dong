@@ -9,7 +9,6 @@
   var picked = [];
   var authState = { authEnabled: false, googleClientId: '', user: null };
   var gsiInitialized = false;
-  var hasLoggedVisit = false;
 
   function track(feature, action, status, detail, durationMs) {
     if (window.CunTelemetry && window.CunTelemetry.track) {
@@ -37,11 +36,6 @@
   }
 
   /* ---------- Đăng nhập Google OAuth ---------- */
-  function currentTabKey() {
-    if (!$('panelInvoice').hidden) return currentInvoiceSubTab === 'sales' ? 'hd_ban_ra' : 'hd_mua_vao';
-    if (!$('panelMerge').hidden) return 'gop_excel';
-    return 'hop_dong';
-  }
   function updateUserUI() {
     var u = authState.user;
     if (authState.authEnabled && u) {
@@ -56,10 +50,6 @@
         $('userAvatar').hidden = true;
       }
       if ($('codeWrap')) $('codeWrap').hidden = true;
-      if (!hasLoggedVisit) {
-        hasLoggedVisit = true;
-        track('he_thong', 'vao_trang', 'ok', currentTabKey());
-      }
     } else if (authState.authEnabled && !u) {
       $('userBar').hidden = true;
       $('authOverlay').hidden = false;
@@ -69,10 +59,6 @@
       $('authOverlay').hidden = true;
       $('userBar').hidden = true;
       if ($('codeWrap')) $('codeWrap').hidden = false;
-      if (!hasLoggedVisit) {
-        hasLoggedVisit = true;
-        track('he_thong', 'vao_trang', 'ok', currentTabKey());
-      }
     }
   }
   async function handleGoogleCredential(response) {
@@ -89,7 +75,6 @@
       if (!resp.ok) throw new Error(j.error || ('Lỗi đăng nhập (' + resp.status + ')'));
       authState.user = j.user;
       msg.textContent = '';
-      hasLoggedVisit = false;
       updateUserUI();
       renderQuota(j.quota);
     } catch (e) {
@@ -152,7 +137,6 @@
       }
     } catch (e) {}
     authState.user = null;
-    hasLoggedVisit = false;
     updateUserUI();
   };
 
@@ -376,11 +360,11 @@
       setMainTab('contract', false);
     }
   }
-  $('tabBtnContract').onclick = function () { setMainTab('contract', true); track('he_thong', 'chuyen_tab', 'ok', 'hop_dong'); };
-  $('tabBtnInvoice').onclick = function () { setMainTab('invoice', true); track('he_thong', 'chuyen_tab', 'ok', currentInvoiceSubTab === 'sales' ? 'hd_ban_ra' : 'hd_mua_vao'); };
-  $('tabBtnMerge').onclick = function () { setMainTab('merge', true); track('he_thong', 'chuyen_tab', 'ok', 'gop_excel'); };
-  $('subTabPurchase').onclick = function () { setInvoiceSubTab('purchase', true); track('he_thong', 'chuyen_tab', 'ok', 'hd_mua_vao'); };
-  $('subTabSales').onclick = function () { setInvoiceSubTab('sales', true); track('he_thong', 'chuyen_tab', 'ok', 'hd_ban_ra'); };
+  $('tabBtnContract').onclick = function () { setMainTab('contract', true); };
+  $('tabBtnInvoice').onclick = function () { setMainTab('invoice', true); };
+  $('tabBtnMerge').onclick = function () { setMainTab('merge', true); };
+  $('subTabPurchase').onclick = function () { setInvoiceSubTab('purchase', true); };
+  $('subTabSales').onclick = function () { setInvoiceSubTab('sales', true); };
   window.addEventListener('hashchange', syncFromHash);
   syncFromHash();
 
