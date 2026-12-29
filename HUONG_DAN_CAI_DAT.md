@@ -13,7 +13,7 @@ Toàn bộ phần mềm đã được tích hợp sẵn:
 
 ## Bước 1: Tạo Google Sheet lưu lịch sử & bộ đếm hạn mức (~2 phút)
 
-1. Tạo một file **Google Sheet** mới (ví dụ: `Lich su phan mem Cun iu`).
+1. Tạo một file **Google Sheet** mới (ví dụ: `Lich su phan mem ta.miee`).
 2. Trên thanh menu, chọn **Tiện ích mở rộng (Extensions) → Apps Script**.
 3. Xóa đoạn code mặc định, copy toàn bộ nội dung file [scripts/google-apps-script.gs](scripts/google-apps-script.gs) dán vào.
 4. Sửa dòng đầu tiên:
@@ -37,7 +37,7 @@ Toàn bộ phần mềm đã được tích hợp sẵn:
 
 1. Vào https://console.cloud.google.com/ (tạo 1 project mới nếu chưa có).
 2. Vào **APIs & Services → OAuth consent screen**:
-   - User Type: **External** → điền tên app (vd: `Phần mềm của Cún iu`) và email của anh → Lưu.
+   - User Type: **External** → điền tên app (vd: `Phần mềm của ta.miee`) và email của anh → Lưu.
    - Không cần thêm scope đặc biệt (mặc định đã có email & profile).
    - **Quan trọng để mọi Gmail đều đăng nhập được:** vào mục **Audience / Publishing status** bấm **Publish App** (chế độ *In production*). Vì app chỉ lấy tên & email cơ bản nên không cần Google xét duyệt phức tạp.
 3. Vào **APIs & Services → Credentials → Create Credentials → OAuth client ID**:

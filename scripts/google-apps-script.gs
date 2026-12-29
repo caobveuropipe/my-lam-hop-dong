@@ -1,5 +1,5 @@
 /**
- * Google Apps Script cho Phần mềm của Cún iu
+ * Google Apps Script cho Phần mềm của ta.miee
  * Chức năng:
  * 1) Ghi lịch sử sử dụng & lỗi vào tab "LichSu" (tự tổng hợp sang tab "TongHop").
  * 2) Giữ bộ đếm hạn mức Gemini miễn phí bền vững (không mất khi Vercel restart),
